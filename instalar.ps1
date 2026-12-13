@@ -72,7 +72,21 @@ if (-not (Test-Comando 'composer')) {
 
 # 1b) Configuración PHP local (el zip de PHP no trae php.ini activo: faltan extensiones)
 $phpDir = Split-Path (Get-Command php).Source
+if (-not (Test-Path (Join-Path $phpDir 'ext'))) {
+    # El "php" de PATH puede ser un acceso de WindowsApps; la carpeta real la instala winget en LocalAppData.
+    $candidato = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages\PHP.PHP.NTS.8.3_*') -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($candidato -and (Test-Path (Join-Path $candidato.FullName 'ext'))) {
+        $phpDir = $candidato.FullName
+    }
+}
 $extDir = Join-Path $phpDir 'ext'
+if (-not (Test-Path $extDir)) {
+    $dll = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Recurse -Filter 'php_openssl.dll' -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($dll) {
+        $extDir = $dll.DirectoryName
+        $phpDir = Split-Path $extDir
+    }
+}
 $lineasIni = @(
     "extension_dir = `"$extDir`""
     'memory_limit = 512M'
