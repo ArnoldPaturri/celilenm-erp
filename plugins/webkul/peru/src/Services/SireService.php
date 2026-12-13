@@ -114,10 +114,10 @@ class SireService
 
         $result = $this->handleExportResponse($profile, $period, 'rvie-periodo', $response);
 
-        return $this->resolveTicketIfNeeded($profile, $period, $result, $token['access_token']);
+        return $this->resolveTicketIfNeeded($profile, $period, $result, $token['access_token'], 'rvie');
     }
 
-    private function resolveTicketIfNeeded(CompanyProfile $profile, string $period, array $result, string $accessToken): array
+    private function resolveTicketIfNeeded(CompanyProfile $profile, string $period, array $result, string $accessToken, string $kind = 'rvie'): array
     {
         if (empty($result['ticket']) || ! $result['ok']) {
             return $result;
@@ -130,11 +130,11 @@ class SireService
             sleep(2);
             $status = $this->consultarEstadoTicket($profile, $period, $ticket, $accessToken);
             $lastStatus = $status;
-            $this->storeFile($profile, $period, 'rvie-ticket-estado-'.$attempt, 'json', json_encode($status, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+            $this->storeFile($profile, $period, $kind.'-ticket-estado-'.$attempt, 'json', json_encode($status, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 
             $state = $this->extractTicketState($status);
             if ($state['code'] === '06') {
-                $download = $this->descargarArchivoTicket($profile, $period, $ticket, $status, $accessToken);
+                $download = $this->descargarArchivoTicket($profile, $period, $ticket, $status, $accessToken, $kind);
                 $download['ticket'] = $ticket;
                 $download['ticket_status'] = $state;
 
@@ -202,7 +202,7 @@ class SireService
         $params = [
             'nomArchivoReporte'     => $nombre,
             'codTipoArchivoReporte' => $codTipoArchivoReporte,
-            'codLibro'              => '140000',
+            'codLibro'              => $kind === 'rce' ? '080000' : '140000',
             'perTributario'         => $period,
             'codProceso'            => $codProceso,
             'numTicket'             => $ticket,
@@ -624,15 +624,16 @@ class SireService
     public function leerRviePeriodo(CompanyProfile $profile, string $period, string $kind = 'rvie-archivo'): array
     {
         $this->ensurePeriod($period);
+        $etiqueta = str_contains($kind, 'rce') ? 'RCE' : 'RVIE';
         $zipPath = $this->findLatestFile($profile, $period, $kind, 'zip');
         if (! $zipPath) {
-            throw new RuntimeException('No encontré un archivo RVIE descargado para el periodo '.$period.'. Descárgalo primero.');
+            throw new RuntimeException('No encontré un archivo '.$etiqueta.' descargado para el periodo '.$period.'. Descárgalo primero.');
         }
 
         $fullZip = Storage::disk('local')->path($zipPath);
         $zip = new \ZipArchive;
         if ($zip->open($fullZip) !== true) {
-            throw new RuntimeException('No se pudo abrir el ZIP del RVIE.');
+            throw new RuntimeException('No se pudo abrir el ZIP del '.$etiqueta.'.');
         }
 
         $content = null;
@@ -646,7 +647,7 @@ class SireService
         $zip->close();
 
         if (! is_string($content) || trim($content) === '') {
-            throw new RuntimeException('El ZIP del RVIE no contiene un TXT legible.');
+            throw new RuntimeException('El ZIP del '.$etiqueta.' no contiene un TXT legible.');
         }
 
         $lines = preg_split('/\R/', trim($content)) ?: [];
