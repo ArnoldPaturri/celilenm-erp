@@ -41,6 +41,7 @@ Write-Host '=== CELILEN''M Comercial: instalación en esta laptop ===' -Foregrou
 if (-not (Test-Comando 'php')) { Instalar-ConWinget 'PHP.PHP.8.3' 'PHP 8.3' }
 if (-not (Test-Comando 'composer')) { Instalar-ConWinget 'Composer.Composer' 'Composer' }
 if (-not (Test-Comando 'git')) { Instalar-ConWinget 'Git.Git' 'Git' }
+if (-not (Test-Comando 'npm')) { Instalar-ConWinget 'OpenJS.NodeJS.LTS' 'Node.js LTS (para el punto de venta)' }
 
 $clienteDb = 'C:\Program Files\MariaDB 13.1\bin\mariadb.exe'
 if (-not (Test-Path $clienteDb)) {
@@ -278,6 +279,22 @@ if ($respaldo) {
 & $phpExe artisan storage:link
 & $phpExe artisan view:clear
 & $phpExe artisan config:clear
+
+# 7) Assets del punto de venta (Vite): sin esto, "Seguir vendiendo" da error 500
+if (-not (Test-Path 'public\build\manifest.json')) {
+    if (Test-Comando 'npm') {
+        Write-Host 'Compilando assets del punto de venta (npm)... puede tardar unos minutos.'
+        if (-not (Test-Path 'node_modules\.bin\vite.cmd')) {
+            npm ci --no-audit --no-fund
+        }
+        & .\node_modules\.bin\vite.cmd build
+        if (-not (Test-Path 'public\build\manifest.json')) {
+            Write-Host 'No se genero public\build\manifest.json. Ejecuta luego .\preparar_terminal.bat y revisa el mensaje.' -ForegroundColor Yellow
+        }
+    } else {
+        Write-Host 'Instala Node.js LTS y luego ejecuta .\preparar_terminal.bat para habilitar el punto de venta.' -ForegroundColor Yellow
+    }
+}
 
 Write-Host ''
 Write-Host '=== Instalación lista ===' -ForegroundColor Green
