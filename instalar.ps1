@@ -71,14 +71,24 @@ if (-not (Test-Comando 'composer')) {
 }
 
 # Resolver el php.exe real (el acceso de WindowsApps no carga nuestro php.ini ni esta en PATH nuevo)
+# Primero por la DLL de openssl: winget puede dejar php.exe en una subcarpeta del paquete.
 $phpExe = $null
-foreach ($patron in @('PHP.PHP.*8.3_*')) {
-    $candidato = Get-ChildItem (Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages\$patron") -Directory -ErrorAction SilentlyContinue |
+$dllOp = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Recurse -Filter 'php_openssl.dll' -ErrorAction SilentlyContinue |
+    Where-Object { $_.FullName -match 'PHP' } | Select-Object -First 1
+if ($dllOp) {
+    $phpDirReal = Split-Path $dllOp.DirectoryName
+    $exeReal = Join-Path $phpDirReal 'php.exe'
+    if (Test-Path $exeReal) {
+        $phpExe = $exeReal
+        $env:Path = "$phpDirReal;$env:Path"
+    }
+}
+if (-not $phpExe) {
+    $candidato = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages\PHP.PHP.*8.3_*') -Directory -ErrorAction SilentlyContinue |
         Where-Object { Test-Path (Join-Path $_.FullName 'php.exe') } | Select-Object -First 1
     if ($candidato) {
         $phpExe = Join-Path $candidato.FullName 'php.exe'
         $env:Path = "$($candidato.FullName);$env:Path"
-        break
     }
 }
 if (-not $phpExe -and (Test-Comando 'php')) {
@@ -121,7 +131,10 @@ if (Test-Path $cacert) {
 Set-Content (Join-Path $PSScriptRoot 'php.ini') $lineasIni -Encoding ASCII
 $env:PHPRC = $PSScriptRoot
 if ((& $phpExe -m) -notmatch 'openssl') {
-    Write-Host 'PHP sigue sin cargar openssl tras generar php.ini local. Revisa la carpeta ext de tu instalacion de PHP.' -ForegroundColor Red
+    Write-Host 'PHP sigue sin cargar openssl tras generar php.ini local. Diagnostico:' -ForegroundColor Red
+    Write-Host "  phpExe: $phpExe"
+    Write-Host "  extDir: $extDir"
+    & $phpExe --ini | Select-Object -First 4
     exit 1
 }
 Write-Host 'PHP configurado localmente (openssl, curl, mbstring, gd, intl, pdo_mysql…).'
