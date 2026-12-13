@@ -215,7 +215,8 @@ FLUSH PRIVILEGES;
 "@
 $sqlTemp = Join-Path $env:TEMP 'celilenm-db.sql'
 Set-Content $sqlTemp $sql -Encoding UTF8
-& $clienteDb @argsRoot $sqlTemp mysql
+$cmdRoot = "`"$clienteDb`" $($argsRoot -join ' ') mysql < `"$sqlTemp`""
+cmd /c $cmdRoot
 if ($LASTEXITCODE -ne 0) {
     Write-Host 'No se pudo entrar como root a MariaDB. Crea la base/usuario a mano o revisa la clave e inténtalo de nuevo.' -ForegroundColor Yellow
 }
