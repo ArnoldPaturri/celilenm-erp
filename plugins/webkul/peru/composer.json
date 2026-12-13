@@ -1,0 +1,30 @@
+{
+    "name": "webkul/peru",
+    "description": "Localización peruana: ubigeo, moneda PEN, PCGE, IGV y facturación electrónica SUNAT.",
+    "authors": [
+        {
+            "name": "ERP Tienda",
+            "email": "soporte@tienda.local"
+        }
+    ],
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Webkul\\Peru\\PeruServiceProvider"
+            ],
+            "aliases": {}
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "Webkul\\Peru\\": "src/",
+            "Webkul\\Peru\\Database\\Factories\\": "database/factories/",
+            "Webkul\\Peru\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Webkul\\Peru\\Tests\\": "tests/"
+        }
+    }
+}

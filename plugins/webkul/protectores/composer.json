@@ -1,0 +1,30 @@
+{
+    "name": "webkul/protectores",
+    "description": "Catálogo de protectores y accesorios: modelos de equipo, materiales y adicionales.",
+    "authors": [
+        {
+            "name": "ERP Tienda",
+            "email": "soporte@tienda.local"
+        }
+    ],
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Webkul\\Protectores\\ProtectoresServiceProvider"
+            ],
+            "aliases": {}
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "Webkul\\Protectores\\": "src/",
+            "Webkul\\Protectores\\Database\\Factories\\": "database/factories/",
+            "Webkul\\Protectores\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Webkul\\Protectores\\Tests\\": "tests/"
+        }
+    }
+}

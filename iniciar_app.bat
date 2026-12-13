@@ -1,0 +1,39 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+set "ERP_PHP="
+for /f "delims=" %%I in ('where php.exe 2^>nul') do if not defined ERP_PHP set "ERP_PHP=%%I"
+if not defined ERP_PHP for /d %%I in ("%LOCALAPPDATA%\Microsoft\WinGet\Packages\PHP.PHP.NTS.8.3_*") do if exist "%%~fI\php.exe" set "ERP_PHP=%%~fI\php.exe"
+if not defined ERP_PHP (
+    echo No se encontro PHP. Revisa la instalacion de PHP 8.3 y su ruta.
+    goto :error
+)
+if not exist "vendor\autoload.php" (
+    echo Faltan las dependencias del ERP. Ejecuta composer install en esta carpeta.
+    goto :error
+)
+set "APP_URL=http://127.0.0.1:8000"
+set "ASSET_URL=%APP_URL%"
+set "DEBUGBAR_ENABLED=false"
+
+"%ERP_PHP%" -r "exit(@fsockopen('127.0.0.1',3306) ? 0 : 1);"
+if errorlevel 1 (
+    echo Iniciando la base de datos de la tienda...
+    powershell -NoProfile -Command "Start-Process -FilePath $env:ComSpec -ArgumentList '/d /c iniciar_bd.bat silencioso' -WorkingDirectory (Get-Location).Path -WindowStyle Hidden"
+    "%ERP_PHP%" -r "for ($i=0;$i<40;$i++) { if (@fsockopen('127.0.0.1',3306)) exit(0); usleep(500000); } exit(1);"
+    if errorlevel 1 (
+        echo MariaDB no pudo iniciar. Abre iniciar_bd.bat para ver el detalle.
+        goto :error
+    )
+)
+if not exist "public\build\manifest.json" call preparar_terminal.bat silencioso
+echo Mostrador: %APP_URL%/admin/mostrador
+echo Manten esta ventana abierta mientras uses la tienda.
+cd public
+"%ERP_PHP%" -d memory_limit=512M -S 127.0.0.1:8000 "..\vendor\laravel\framework\src\Illuminate\Foundation\resources\server.php"
+if errorlevel 1 goto :error
+exit /b 0
+
+:error
+pause
+exit /b 1

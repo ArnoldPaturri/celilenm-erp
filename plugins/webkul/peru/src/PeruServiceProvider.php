@@ -1,0 +1,69 @@
+<?php
+
+namespace Webkul\Peru;
+
+use Filament\Panel;
+use Illuminate\Support\Facades\Gate;
+use Webkul\Peru\Console\Commands\DescargarSireCommand;
+use Webkul\Peru\Models\CompanyProfile;
+use Webkul\Peru\Policies\CompanyProfilePolicy;
+use Webkul\PluginManager\Console\Commands\InstallCommand;
+use Webkul\PluginManager\Console\Commands\UninstallCommand;
+use Webkul\PluginManager\Package;
+use Webkul\PluginManager\PackageServiceProvider;
+
+class PeruServiceProvider extends PackageServiceProvider
+{
+    public static string $name = 'peru';
+
+    public static string $viewNamespace = 'peru';
+
+    public function configureCustomPackage(Package $package): void
+    {
+        $package->name(static::$name)
+            ->hasViews()
+            ->hasTranslations()
+            ->hasConfigFile('peru')
+            ->hasMigrations([
+                '2026_12_05_000001_create_peru_ubigeos_table',
+                '2026_12_05_000002_create_peru_company_profiles_table',
+                '2026_12_05_000003_create_peru_sunat_documents_table',
+                '2026_12_08_000001_encrypt_peru_profile_secrets',
+                '2026_12_08_000002_correct_peru_tax_country',
+                '2026_12_09_000001_add_sire_credentials_to_peru_company_profiles_table',
+                '2026_12_11_000001_create_peru_comprobantes_compra_table',
+                '2026_12_11_000002_add_ingresa_stock_to_peru_comprobantes_compra_table',
+            ])
+            ->runsMigrations()
+            ->hasSeeder('Webkul\\Peru\\Database\\Seeders\\DatabaseSeeder')
+            ->hasDependencies([
+                'accounts',
+            ])
+            ->icon('peru')
+            ->hasInstallCommand(function (InstallCommand $command) {
+                $command
+                    ->installDependencies()
+                    ->runsMigrations()
+                    ->runsSeeders();
+            })
+            ->hasUninstallCommand(function (UninstallCommand $command) {});
+    }
+
+    public function packageBooted(): void
+    {
+        Gate::policy(CompanyProfile::class, CompanyProfilePolicy::class);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                DescargarSireCommand::class,
+            ]);
+        }
+    }
+
+    public function packageRegistered(): void
+    {
+        Panel::configureUsing(function (Panel $panel): void {
+            $panel->plugin(PeruPlugin::make());
+        });
+    }
+}

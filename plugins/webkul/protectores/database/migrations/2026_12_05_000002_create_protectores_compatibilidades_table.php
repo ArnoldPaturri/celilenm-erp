@@ -1,0 +1,32 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('protectores_compatibilidades', function (Blueprint $table) {
+            $table->id();
+
+            $table->foreignId('product_id')
+                ->constrained('products_products')
+                ->cascadeOnDelete();
+
+            $table->foreignId('modelo_id')
+                ->constrained('protectores_modelos')
+                ->cascadeOnDelete();
+
+            $table->timestamps();
+
+            $table->unique(['product_id', 'modelo_id']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('protectores_compatibilidades');
+    }
+};
