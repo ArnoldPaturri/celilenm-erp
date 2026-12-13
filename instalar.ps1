@@ -126,7 +126,11 @@ foreach ($ext in @('openssl', 'curl', 'mbstring', 'gd', 'intl', 'pdo_mysql', 'zi
 if (Test-Path (Join-Path $extDir 'php_opcache.dll')) {
     $lineasIni += 'zend_extension=opcache', 'opcache.enable=1', 'opcache.memory_consumption=128', 'opcache.validate_timestamps=1'
 }
-$cacert = Join-Path $phpDir 'extras\ssl\cacert.pem'
+# Bundle CA oficial del repo: evita el error 60 de cURL (SUNAT/Gemini) en instalaciones limpias
+$cacert = Join-Path $PSScriptRoot 'cacert.pem'
+if (-not (Test-Path $cacert)) {
+    $cacert = Join-Path $phpDir 'extras\ssl\cacert.pem'
+}
 if (Test-Path $cacert) {
     $cacertRuta = $cacert.Replace('\', '/')
     $lineasIni += "curl.cainfo = `"$cacertRuta`""
