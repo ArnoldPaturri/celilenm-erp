@@ -262,7 +262,7 @@ foreach ($ruta in @('respaldo\erp_tienda.sql', 'storage\app\backups\erp_tienda-2
 
 if ($respaldo) {
     Write-Host "Importando respaldo: $respaldo"
-    $cmd = "`"$clienteDb`" --host=127.0.0.1 --port=3306 --user=erp --password=erp123 erp_tienda < `"$respaldo`""
+    $cmd = "`"$clienteDb`" --host=127.0.0.1 --port=3306 --user=erp --password=erp123 --force erp_tienda < `"$respaldo`""
     cmd /c $cmd
     if ($LASTEXITCODE -ne 0) {
         Write-Host 'La importación del respaldo falló. Revisa el archivo e inténtalo de nuevo.' -ForegroundColor Red
