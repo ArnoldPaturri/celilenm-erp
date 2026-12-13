@@ -151,18 +151,48 @@ if (-not (Test-Path 'vendor\autoload.php')) {
     Write-Host 'Dependencias ya instaladas.'
 }
 
-# 4) MariaDB: servicio + base/usuario
-try { Start-Service -Name 'mysql' -ErrorAction Stop } catch { }
-$arriba = $false
-for ($intentos = 0; $intentos -lt 40 -and -not $arriba; $intentos++) {
+# 4) MariaDB: servicio si existe; si no, datadir propio + mariadbd directo (como iniciar_bd.bat)
+$svcDb = Get-Service -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -match 'maria|mysql' -or $_.DisplayName -match 'maria|mysql' } | Select-Object -First 1
+if ($svcDb) {
+    try { Start-Service -Name $svcDb.Name -ErrorAction Stop } catch { }
+}
+function Test-PuertoDb {
     $tcp = New-Object System.Net.Sockets.TcpClient
-    try { $arriba = $tcp.ConnectAsync('127.0.0.1', 3306).Wait(500) } catch { $arriba = $false }
-    $tcp.Close()
+    try { return $tcp.ConnectAsync('127.0.0.1', 3306).Wait(500) } catch { return $false } finally { $tcp.Close() }
+}
+$arriba = $false
+for ($intentos = 0; $intentos -lt 10 -and -not $arriba; $intentos++) {
+    $arriba = Test-PuertoDb
     if (-not $arriba) { Start-Sleep -Milliseconds 500 }
 }
 if (-not $arriba) {
-    Write-Host 'MariaDB no arranco en el puerto 3306. Abre PowerShell como administrador y ejecuta: Start-Service mysql' -ForegroundColor Red
-    Write-Host 'Luego vuelve a ejecutar instalar.ps1.' -ForegroundColor Red
+    $binDb = Split-Path $clienteDb
+    $dataDir = Join-Path (Split-Path $PSScriptRoot) 'mariadb-data'
+    New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+    if (-not (Test-Path (Join-Path $dataDir 'mysql'))) {
+        Write-Host "Inicializando datos de MariaDB en $dataDir ..."
+        $installDb = Join-Path $binDb 'mariadb-install-db.exe'
+        if (-not (Test-Path $installDb)) { $installDb = Join-Path $binDb 'mysql_install_db.exe' }
+        if (Test-Path $installDb) { & $installDb "--datadir=$dataDir" }
+    }
+    $iniDb = Join-Path $dataDir 'my.ini'
+    if (-not (Test-Path $iniDb)) {
+        $dataDirIni = $dataDir.Replace('\', '/')
+        $pluginDir = (Join-Path (Split-Path $binDb) 'lib\plugin').Replace('\', '/')
+        Set-Content $iniDb @('[mysqld]', "datadir=$dataDirIni", 'port=3306', 'bind-address=127.0.0.1', 'innodb_buffer_pool_size=512M', '[client]', 'port=3306', "plugin-dir=$pluginDir") -Encoding ASCII
+    }
+    $mariadbd = Join-Path $binDb 'mariadbd.exe'
+    if (Test-Path $mariadbd) {
+        Start-Process -FilePath $mariadbd -ArgumentList "--defaults-file=`"$iniDb`" --datadir=`"$dataDir`" --bind-address=127.0.0.1 --port=3306" -WindowStyle Hidden
+    }
+    for ($intentos = 0; $intentos -lt 40 -and -not $arriba; $intentos++) {
+        $arriba = Test-PuertoDb
+        if (-not $arriba) { Start-Sleep -Milliseconds 500 }
+    }
+}
+if (-not $arriba) {
+    Write-Host 'MariaDB no arranco en el puerto 3306. Revisa que no quede otra instancia ocupando el puerto y vuelve a ejecutar instalar.ps1.' -ForegroundColor Red
     exit 1
 }
 if (-not (Test-Path $clienteDb)) {
