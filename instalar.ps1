@@ -130,7 +130,7 @@ if (Test-Path $cacert) {
 }
 Set-Content (Join-Path $PSScriptRoot 'php.ini') $lineasIni -Encoding ASCII
 $env:PHPRC = $PSScriptRoot
-if ((& $phpExe -m) -notmatch 'openssl') {
+if (-not ((& $phpExe -m) -match 'openssl')) {
     Write-Host 'PHP sigue sin cargar openssl tras generar php.ini local. Diagnostico:' -ForegroundColor Red
     Write-Host "  phpExe: $phpExe"
     Write-Host "  extDir: $extDir"
