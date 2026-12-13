@@ -9,8 +9,18 @@ if not defined ERP_PHP (
     goto :error
 )
 if not exist "vendor\autoload.php" (
-    echo Faltan las dependencias del ERP. Ejecuta composer install en esta carpeta.
-    goto :error
+    echo Faltan las dependencias del ERP. Instalando con Composer ^(primera vez^)...
+    where composer.bat >nul 2>&1 && set "ERP_COMPOSER=composer.bat"
+    if not defined ERP_COMPOSER where composer >nul 2>&1 && set "ERP_COMPOSER=composer"
+    if not defined ERP_COMPOSER (
+        echo No se encontro Composer. Ejecuta antes instalar.ps1 o instala Composer.
+        goto :error
+    )
+    call %ERP_COMPOSER% install --no-interaction --prefer-dist
+    if errorlevel 1 (
+        echo composer install fallo. Revisa tu conexion a internet e intentalo de nuevo.
+        goto :error
+    )
 )
 set "APP_URL=http://127.0.0.1:8000"
 set "ASSET_URL=%APP_URL%"

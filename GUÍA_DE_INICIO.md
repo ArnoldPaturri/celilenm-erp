@@ -4,7 +4,29 @@ Este documento te explica cómo poner en marcha el ERP de tu tienda paso a paso.
 
 ---
 
-## 1. Requisitos previos (ya instalados)
+## 0. Instalación en una laptop nueva (repo clonado)
+
+1. Clona el repo privado e instala las dependencias con un solo comando:
+
+   ```powershell
+   git clone https://github.com/ArnoldPaturri/celilenm-erp.git aureuserp
+   cd aureuserp
+   powershell -ExecutionPolicy Bypass -File .\instalar.ps1
+   ```
+
+   `instalar.ps1` instala con winget lo que falte (PHP 8.3, MariaDB 13.1, Composer, Git), ejecuta `composer install`, crea el `.env` si no existe y prepara la base de datos. Si colocas el respaldo en `respaldo\erp_tienda.sql`, lo importa automáticamente (incluye productos, compras y configuración). Sin respaldo instala el ERP vacío con `erp:install`.
+
+2. Copia por USB, **sin tocar su contenido**:
+   - El `.env` original —misma `APP_KEY`— para conservar las claves cifradas ya guardadas (SOL, SIRE, Gemini). Si generas una `.env` nueva, esas claves se deberán volver a pegar en **Empresa (SUNAT)**.
+   - `respaldo\erp_tienda.sql` —o usa directamente la carpeta `mariadb-data` de la PC actual—.
+
+3. Inicia con `iniciar_bd.bat` o directamente `iniciar_app.bat`.
+
+> Decisión de ingeniería: en una sola laptop Windows se usa instalación nativa (`instalar.ps1` + `.bat`), ya probada. Docker queda como fase futura si esto pasa a servidor o a varias computadoras. No ejecutar `php artisan optimize`: hoy falla al compilar vistas del módulo Barcode no usado; no afecta el uso diario.
+
+---
+
+## 1. Requisitos previos (ya instalados en la PC de desarrollo)
 
 En esta computadora ya están instalados y configurados:
 
