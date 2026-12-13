@@ -151,40 +151,19 @@ if (-not (Test-Path 'vendor\autoload.php')) {
     Write-Host 'Dependencias ya instaladas.'
 }
 
-# 3) .env (lo ideal: copiar el .env original por USB y saltar esto)
-if (-not (Test-Path '.env')) {
-    Copy-Item '.env.example' '.env'
-    $contenido = Get-Content '.env' -Raw
-    $reemplazos = @{
-        'APP_NAME=YourERP'            = 'APP_NAME="CELILEN''M Comercial"'
-        'APP_URL=http://localhost'    = 'APP_URL=http://127.0.0.1:8000'
-        'APP_LOCALE=en'               = 'APP_LOCALE=es'
-        'APP_TIMEZONE=UTC'            = 'APP_TIMEZONE=America/Lima'
-        'APP_CURRENCY=USD'            = 'APP_CURRENCY=PEN'
-    }
-    foreach ($clave in $reemplazos.Keys) {
-        $contenido = $contenido.Replace($clave, $reemplazos[$clave])
-    }
-    $contenido = $contenido.Replace('# DB_HOST=127.0.0.1', 'DB_HOST=127.0.0.1')
-    $contenido = $contenido.Replace('# DB_PORT=3306', 'DB_PORT=3306')
-    $contenido = $contenido.Replace('# DB_DATABASE=laravel', 'DB_DATABASE=erp_tienda')
-    $contenido = $contenido.Replace('# DB_USERNAME=root', 'DB_USERNAME=erp')
-    $contenido = $contenido.Replace('# DB_PASSWORD=', 'DB_PASSWORD=erp123')
-    Set-Content '.env' $contenido -Encoding UTF8
-    Write-Host '.env creado desde .env.example con datos de la tienda.'
-}
-
-if ((Get-Content '.env' -Raw) -match 'APP_KEY=\s*\r?\n') {
-    & $phpExe artisan key:generate --force
-    Write-Host 'APP_KEY generada. OJO: usa la .env original por USB si quieres conservar las claves cifradas ya guardadas.'
-}
-
 # 4) MariaDB: servicio + base/usuario
-try { Start-Service -Name 'mysql' -ErrorAction SilentlyContinue } catch { }
-$intentos = 0
-while (-not (Test-NetConnection -ComputerName 127.0.0.1 -Port 3306 -InformationLevel Quiet) -and $intentos -lt 30) {
-    Start-Sleep -Seconds 1
-    $intentos++
+try { Start-Service -Name 'mysql' -ErrorAction Stop } catch { }
+$arriba = $false
+for ($intentos = 0; $intentos -lt 40 -and -not $arriba; $intentos++) {
+    $tcp = New-Object System.Net.Sockets.TcpClient
+    try { $arriba = $tcp.ConnectAsync('127.0.0.1', 3306).Wait(500) } catch { $arriba = $false }
+    $tcp.Close()
+    if (-not $arriba) { Start-Sleep -Milliseconds 500 }
+}
+if (-not $arriba) {
+    Write-Host 'MariaDB no arranco en el puerto 3306. Abre PowerShell como administrador y ejecuta: Start-Service mysql' -ForegroundColor Red
+    Write-Host 'Luego vuelve a ejecutar instalar.ps1.' -ForegroundColor Red
+    exit 1
 }
 if (-not (Test-Path $clienteDb)) {
     Write-Host "No se encontró el cliente de MariaDB en $clienteDb. Instala MariaDB 13.1 y reintenta." -ForegroundColor Red
@@ -209,6 +188,39 @@ Set-Content $sqlTemp $sql -Encoding UTF8
 & $clienteDb @argsRoot $sqlTemp mysql
 if ($LASTEXITCODE -ne 0) {
     Write-Host 'No se pudo entrar como root a MariaDB. Crea la base/usuario a mano o revisa la clave e inténtalo de nuevo.' -ForegroundColor Yellow
+}
+
+
+# 3) .env (lo ideal: copiar el .env original por USB y saltar esto)
+if (-not (Test-Path '.env')) {
+    Copy-Item '.env.example' '.env'
+    $contenido = Get-Content '.env' -Raw
+    $reemplazos = @{
+        'APP_NAME=YourERP'            = 'APP_NAME="CELILEN''M Comercial"'
+        'APP_URL=http://localhost'    = 'APP_URL=http://127.0.0.1:8000'
+        'APP_LOCALE=en'               = 'APP_LOCALE=es'
+        'APP_TIMEZONE=UTC'            = 'APP_TIMEZONE=America/Lima'
+        'APP_CURRENCY=USD'            = 'APP_CURRENCY=PEN'
+    }
+    foreach ($clave in $reemplazos.Keys) {
+        $contenido = $contenido.Replace($clave, $reemplazos[$clave])
+    }
+    $contenido = $contenido.Replace('# DB_HOST=127.0.0.1', 'DB_HOST=127.0.0.1')
+    $contenido = $contenido.Replace('# DB_PORT=3306', 'DB_PORT=3306')
+    $contenido = $contenido.Replace('# DB_DATABASE=laravel', 'DB_DATABASE=erp_tienda')
+    $contenido = $contenido.Replace('# DB_USERNAME=root', 'DB_USERNAME=erp')
+    $contenido = $contenido.Replace('# DB_PASSWORD=', 'DB_PASSWORD=erp123')
+    Set-Content '.env' $contenido -Encoding UTF8
+    Write-Host '.env creado desde .env.example con datos de la tienda.'
+}
+
+if ((Get-Content '.env' -Raw) -match 'APP_KEY=\s*\r?\n') {
+    $bytes = New-Object byte[] 32
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    $rng.GetBytes($bytes)
+    $appKey = 'base64:' + [Convert]::ToBase64String($bytes)
+    (Get-Content '.env') -replace 'APP_KEY=\s*$', "APP_KEY=$appKey" | Set-Content '.env' -Encoding UTF8
+    Write-Host 'APP_KEY generada. OJO: usa la .env original por USB si quieres conservar las claves cifradas ya guardadas.'
 }
 
 # 5) Datos: respaldo si existe, si no instalación vacía
