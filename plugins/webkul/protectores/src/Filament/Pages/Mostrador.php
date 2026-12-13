@@ -10,6 +10,7 @@ use Webkul\Inventory\Filament\Clusters\Operations\Resources\QuantityResource as 
 use Webkul\Inventory\Filament\Clusters\Operations\Resources\ReceiptResource;
 use Webkul\Inventory\Filament\Clusters\Products\Resources\ProductResource;
 use Webkul\Inventory\Filament\Clusters\Reporting\Resources\QuantityResource;
+use Webkul\Peru\Filament\Clusters\Peru\Resources\CompanyProfileResource;
 use Webkul\Peru\Filament\Pages\RevisarComprobante;
 use Webkul\Peru\Filament\Pages\SireReports;
 use Webkul\Peru\Filament\Pages\SubirComprobante;
@@ -49,6 +50,7 @@ class Mostrador extends Page
             [AsistenteProducto::class, 'Alta de producto (asistente)', 'Registrar un producto nuevo con ayuda. Se aprueba antes de venderlo.', 'heroicon-o-sparkles'],
             [ProductResource::class, 'Productos y precios', 'Registrar un SKU o buscar por marca y modelo.', 'heroicon-o-tag'],
             [SireReports::class, 'Compras y ventas SIRE', 'Ver comprobantes SUNAT y nombre sugerido para archivos.', 'heroicon-o-document-chart-bar'],
+            [CompanyProfileResource::class, 'Empresa y claves SUNAT', 'Pega aquí Gemini, SIRE y SOL. Solo configuración.', 'heroicon-o-key'],
             [ModeloEquipoResource::class, 'Marcas y modelos', 'Equipos compatibles con cada protector.', 'heroicon-o-device-phone-mobile'],
             [MaterialResource::class, 'Materiales', 'Goma, silicona, TPU y otros materiales.', 'heroicon-o-squares-2x2'],
             [AdicionalResource::class, 'Adicionales', 'Micas, MagSafe y otros complementos.', 'heroicon-o-plus-circle'],
