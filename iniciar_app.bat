@@ -2,8 +2,8 @@
 setlocal
 cd /d "%~dp0"
 set "ERP_PHP="
-for /f "delims=" %%I in ('where php.exe 2^>nul') do if not defined ERP_PHP set "ERP_PHP=%%I"
-if not defined ERP_PHP for /d %%I in ("%LOCALAPPDATA%\Microsoft\WinGet\Packages\PHP.PHP.NTS.8.3_*") do if exist "%%~fI\php.exe" set "ERP_PHP=%%~fI\php.exe"
+for /d %%I in ("%LOCALAPPDATA%\Microsoft\WinGet\Packages\PHP.PHP.*8.3_*") do if exist "%%~fI\php.exe" set "ERP_PHP=%%~fI\php.exe"
+if not defined ERP_PHP for /f "delims=" %%I in ('where php.exe 2^>nul') do if not defined ERP_PHP set "ERP_PHP=%%I"
 if not defined ERP_PHP (
     echo No se encontro PHP. Revisa la instalacion de PHP 8.3 y su ruta.
     goto :error

@@ -70,11 +70,26 @@ if (-not (Test-Comando 'composer')) {
     exit 1
 }
 
+# Resolver el php.exe real (el acceso de WindowsApps no carga nuestro php.ini ni esta en PATH nuevo)
+$phpExe = $null
+foreach ($patron in @('PHP.PHP.*8.3_*')) {
+    $candidato = Get-ChildItem (Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages\$patron") -Directory -ErrorAction SilentlyContinue |
+        Where-Object { Test-Path (Join-Path $_.FullName 'php.exe') } | Select-Object -First 1
+    if ($candidato) {
+        $phpExe = Join-Path $candidato.FullName 'php.exe'
+        $env:Path = "$($candidato.FullName);$env:Path"
+        break
+    }
+}
+if (-not $phpExe -and (Test-Comando 'php')) {
+    $phpExe = (Get-Command php).Source
+}
+
 # 1b) Configuración PHP local (el zip de PHP no trae php.ini activo: faltan extensiones)
-$phpDir = Split-Path (Get-Command php).Source
+$phpDir = if ($phpExe) { Split-Path $phpExe } else { Split-Path (Get-Command php).Source }
 if (-not (Test-Path (Join-Path $phpDir 'ext'))) {
     # El "php" de PATH puede ser un acceso de WindowsApps; la carpeta real la instala winget en LocalAppData.
-    $candidato = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages\PHP.PHP.NTS.8.3_*') -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+    $candidato = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages\PHP.PHP.*8.3_*') -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($candidato -and (Test-Path (Join-Path $candidato.FullName 'ext'))) {
         $phpDir = $candidato.FullName
     }
@@ -105,7 +120,7 @@ if (Test-Path $cacert) {
 }
 Set-Content (Join-Path $PSScriptRoot 'php.ini') $lineasIni -Encoding ASCII
 $env:PHPRC = $PSScriptRoot
-if ((php -m) -notmatch 'openssl') {
+if ((& $phpExe -m) -notmatch 'openssl') {
     Write-Host 'PHP sigue sin cargar openssl tras generar php.ini local. Revisa la carpeta ext de tu instalacion de PHP.' -ForegroundColor Red
     exit 1
 }
@@ -147,7 +162,7 @@ if (-not (Test-Path '.env')) {
 }
 
 if ((Get-Content '.env' -Raw) -match 'APP_KEY=\s*\r?\n') {
-    php artisan key:generate --force
+    & $phpExe artisan key:generate --force
     Write-Host 'APP_KEY generada. OJO: usa la .env original por USB si quieres conservar las claves cifradas ya guardadas.'
 }
 
@@ -199,14 +214,14 @@ if ($respaldo) {
     }
 } else {
     Write-Host 'Sin respaldo: instalando ERP vacío (erp:install)...'
-    php artisan erp:install --force --no-interaction --admin-name="Admin" --admin-email="admin@tienda.local" --admin-password="Admin1234" --country=PE --currency=PEN
+    & $phpExe artisan erp:install --force --no-interaction --admin-name="Admin" --admin-email="admin@tienda.local" --admin-password="Admin1234" --country=PE --currency=PEN
     Write-Host 'Luego activa los plugins Perú y Protectores desde Complementos en el panel.' -ForegroundColor Yellow
 }
 
 # 6) Enlaces y cachés de desarrollo (no usar optimize: falla por Barcode)
-php artisan storage:link
-php artisan view:clear
-php artisan config:clear
+& $phpExe artisan storage:link
+& $phpExe artisan view:clear
+& $phpExe artisan config:clear
 
 Write-Host ''
 Write-Host '=== Instalación lista ===' -ForegroundColor Green
