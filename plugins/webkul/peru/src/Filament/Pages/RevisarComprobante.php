@@ -110,7 +110,7 @@ class RevisarComprobante extends Page implements HasForms
                             ->helperText('Apágalo en compras históricas ya vendidas: solo se registrará la factura para conciliar SIRE.')
                             ->default(true)
                             ->inline(false),
-                    ])->columns(3),
+                    ])->columns(2),
 
                 Section::make('Productos del comprobante')
                     ->description('Revisa cada línea. Si el producto sugerido no es el correcto, elige el correcto. Lo que confirmes se recuerda para la próxima vez.')

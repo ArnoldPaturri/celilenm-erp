@@ -31,13 +31,20 @@
             @endif
         </x-filament::section>
     @else
+        <style>
+            .revision-grid { display: grid; gap: 1.25rem; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); align-items: start; }
+            @media (max-width: 1100px) { .revision-grid { grid-template-columns: 1fr; } }
+            .revision-foto { position: sticky; top: 1rem; border: 1px solid rgba(128,128,128,.35); border-radius: .75rem; padding: 1rem; }
+            .revision-foto img { width: 100%; height: auto; max-height: calc(100vh - 180px); object-fit: contain; background: #fff; border-radius: .5rem; }
+            @media (max-width: 1100px) { .revision-foto { position: static; } .revision-foto img { max-height: 60vh; } }
+        </style>
         @php($actual = $this->comprobanteActual())
-        <div style="display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr)); align-items:start;">
+        <div class="revision-grid">
             @if ($actual && \Illuminate\Support\Facades\Storage::disk('public')->exists($actual->file_path))
-                <div style="position:sticky; top:1rem; border:1px solid rgba(128,128,128,.35); border-radius:.75rem; padding:1rem;">
+                <div class="revision-foto">
                     <p style="margin:0 0 .5rem 0; font-weight:600;">Foto/PDF subido</p>
                     @if (str_starts_with((string) $actual->mime_type, 'image/'))
-                        <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($actual->file_path) }}" alt="Comprobante subido" style="width:100%; height:auto; border-radius:.5rem;">
+                        <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($actual->file_path) }}" alt="Comprobante subido">
                     @elseif ($actual->mime_type === 'application/pdf' || str_ends_with(strtolower($actual->file_path), '.pdf'))
                         <iframe src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($actual->file_path) }}" title="Comprobante PDF" style="width:100%; height:520px; border:1px solid rgba(128,128,128,.35); border-radius:.5rem;"></iframe>
                         <p style="margin:.5rem 0 0 0;"><a href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($actual->file_path) }}" target="_blank" rel="noopener">Abrir PDF en otra pestaña</a></p>

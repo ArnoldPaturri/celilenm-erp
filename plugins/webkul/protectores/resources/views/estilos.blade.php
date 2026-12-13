@@ -58,7 +58,7 @@
 
     /* Lectura cómoda en todo el panel: nada importante por debajo de ~16px */
     :is(.fi-main, .fi-simple-main) .fi-header-heading { line-height: 1.25; }
-    :is(.fi-main, .fi-simple-main) .fi-sidebar-item-label { font-size: 1.05rem !important; line-height: 1.45; }
+    :is(.fi-main, .fi-simple-main) .fi-sidebar-item-label { font-size: 1.05rem !important; line-height: 1.45; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
     :is(.fi-main, .fi-simple-main) .fi-sidebar-item > a,
     :is(.fi-main, .fi-simple-main) .fi-sidebar-item > button { min-height: 2.75rem; }
     :is(.fi-main, .fi-simple-main) .fi-sc-text { font-size: 1rem !important; line-height: 1.6; }
