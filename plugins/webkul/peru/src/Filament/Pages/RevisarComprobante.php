@@ -777,6 +777,13 @@ class RevisarComprobante extends Page implements HasForms
         ]);
     }
 
+    public function comprobanteActual(): ?ComprobanteCompra
+    {
+        return $this->comprobanteId
+            ? ComprobanteCompra::query()->find($this->comprobanteId)
+            : null;
+    }
+
     private function comprobante(): ComprobanteCompra
     {
         return ComprobanteCompra::query()->findOrFail($this->comprobanteId);
