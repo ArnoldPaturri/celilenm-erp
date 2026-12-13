@@ -288,12 +288,24 @@ if (-not (Test-Path 'public\build\manifest.json')) {
             npm ci --no-audit --no-fund
         }
         & .\node_modules\.bin\vite.cmd build
-        if (-not (Test-Path 'public\build\manifest.json')) {
-            Write-Host 'No se genero public\build\manifest.json. Ejecuta luego .\preparar_terminal.bat y revisa el mensaje.' -ForegroundColor Yellow
-        }
-    } else {
-        Write-Host 'Instala Node.js LTS y luego ejecuta .\preparar_terminal.bat para habilitar el punto de venta.' -ForegroundColor Yellow
     }
+    if (-not (Test-Path 'public\build\manifest.json')) {
+        Write-Host 'No se genero public\build\manifest.json (assets del POS). Instala Node.js LTS, ejecuta .\preparar_terminal.bat y luego instalar.ps1 de nuevo.' -ForegroundColor Red
+        exit 1
+    }
+}
+
+# 8) Autocomprobacion final
+$modulos = & $phpExe -m
+foreach ($modulo in @('openssl', 'pdo_mysql', 'mbstring', 'gd', 'intl')) {
+    if (-not ($modulos -match $modulo)) {
+        Write-Host "Autocomprobacion: falta la extension PHP '$modulo' en el php.ini local." -ForegroundColor Red
+        exit 1
+    }
+}
+if ((Get-Content '.env' -Raw) -match 'APP_KEY=\s*\r?\n') {
+    Write-Host 'Autocomprobacion: APP_KEY vacia en .env.' -ForegroundColor Red
+    exit 1
 }
 
 Write-Host ''
