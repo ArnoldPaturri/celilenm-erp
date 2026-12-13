@@ -35,3 +35,7 @@ opencode.json
 # Credential files (keystores, private keys, etc.)
 /credentials/
 .playwright-mcp
+/php.ini
+/composer.phar
+/composer.bat
+/respaldo/

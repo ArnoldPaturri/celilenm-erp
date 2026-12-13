@@ -8,6 +8,7 @@ if not defined ERP_PHP (
     echo No se encontro PHP. Revisa la instalacion de PHP 8.3 y su ruta.
     goto :error
 )
+if exist "%~dp0php.ini" set "PHPRC=%~dp0"
 if not exist "vendor\autoload.php" (
     echo Faltan las dependencias del ERP. Instalando con Composer ^(primera vez^)...
     where composer.bat >nul 2>&1 && set "ERP_COMPOSER=composer.bat"

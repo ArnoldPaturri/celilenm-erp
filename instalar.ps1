@@ -70,6 +70,33 @@ if (-not (Test-Comando 'composer')) {
     exit 1
 }
 
+# 1b) Configuración PHP local (el zip de PHP no trae php.ini activo: faltan extensiones)
+$phpDir = Split-Path (Get-Command php).Source
+$extDir = Join-Path $phpDir 'ext'
+$lineasIni = @(
+    "extension_dir = `"$extDir`""
+    'memory_limit = 512M'
+    'date.timezone = America/Lima'
+)
+foreach ($ext in @('openssl', 'curl', 'mbstring', 'gd', 'intl', 'pdo_mysql', 'zip', 'bcmath', 'fileinfo', 'exif', 'sodium', 'tokenizer', 'xml', 'ctype')) {
+    if (Test-Path (Join-Path $extDir "php_$ext.dll")) {
+        $lineasIni += "extension=$ext"
+    }
+}
+$cacert = Join-Path $phpDir 'extras\ssl\cacert.pem'
+if (Test-Path $cacert) {
+    $cacertRuta = $cacert.Replace('\', '/')
+    $lineasIni += "curl.cainfo = `"$cacertRuta`""
+    $lineasIni += "openssl.cafile = `"$cacertRuta`""
+}
+Set-Content (Join-Path $PSScriptRoot 'php.ini') $lineasIni -Encoding ASCII
+$env:PHPRC = $PSScriptRoot
+if ((php -m) -notmatch 'openssl') {
+    Write-Host 'PHP sigue sin cargar openssl tras generar php.ini local. Revisa la carpeta ext de tu instalacion de PHP.' -ForegroundColor Red
+    exit 1
+}
+Write-Host 'PHP configurado localmente (openssl, curl, mbstring, gd, intl, pdo_mysql…).'
+
 # 2) Dependencias PHP (requirements)
 if (-not (Test-Path 'vendor\autoload.php')) {
     Write-Host 'Instalando dependencias PHP (composer install)... puede tardar varios minutos.'
