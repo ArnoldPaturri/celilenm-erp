@@ -5,6 +5,7 @@ namespace Webkul\Protectores\Services;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Webkul\Account\Models\Tax;
 use Webkul\Product\Enums\ProductType;
 use Webkul\Product\Models\Category;
 use Webkul\Product\Models\Product;
@@ -113,6 +114,8 @@ class FichaService
             'is_storable'      => true,
         ]);
 
+        $this->sincronizarImpuesto($ficha->producto);
+
         $ficha->update([
             'estado'       => Ficha::APROBADO,
             'aprobado_por' => Auth::id(),
@@ -120,6 +123,106 @@ class FichaService
         ]);
 
         return $ficha;
+    }
+
+    /**
+     * Alta rápida desde una línea de compra: no exige todos los campos del catálogo,
+     * porque la factura del proveedor no siempre los trae. El producto queda aprobado
+     * para venderlo de inmediato y se completa después si hace falta.
+     *
+     * @param  array<string, mixed>  $datos
+     */
+    public function crearAprobadoDesdeCompra(array $datos): Ficha
+    {
+        $faltan = [];
+
+        foreach (['categoria' => 'Categoría', 'producto' => 'Producto', 'marca' => 'Marca', 'precio_compra' => 'Precio de compra', 'precio_venta' => 'Precio de venta'] as $clave => $nombre) {
+            if (blank($datos[$clave] ?? null)) {
+                $faltan[] = $nombre;
+            }
+        }
+
+        if (Catalogo::categoria((string) ($datos['categoria'] ?? '')) === null) {
+            $faltan[] = 'Categoría';
+        }
+
+        if ($faltan) {
+            throw new RuntimeException('Faltan datos: '.implode(', ', $faltan).'.');
+        }
+
+        $tasa = (float) config('peru.igv_tasa', 0.18);
+        $costoNeto = round((float) $datos['precio_compra'] / (1 + $tasa), 2);
+
+        $partes = [
+            TextoCatalogo::normalizar((string) $datos['producto']),
+            $this->normalizarMarca((string) $datos['marca']),
+        ];
+
+        if (filled($datos['detalle'] ?? null)) {
+            $partes[] = TextoCatalogo::normalizar((string) $datos['detalle']);
+        }
+
+        $producto = Product::create([
+            'name'             => TextoCatalogo::normalizar(implode(' · ', $partes)),
+            'reference'        => 'TDA-'.Str::upper(Str::random(6)),
+            'type'             => ProductType::GOODS,
+            'cost'             => $costoNeto,
+            'price'            => (float) $datos['precio_venta'],
+            'uom_id'           => $this->unidad(),
+            'uom_po_id'        => $this->unidad(),
+            'category_id'      => $this->categoriaProducto(),
+            'company_id'       => Auth::user()?->default_company_id,
+            'creator_id'       => Auth::id(),
+            'sales_ok'         => true,
+            'purchase_ok'      => true,
+            'available_in_pos' => true,
+            'is_storable'      => true,
+        ]);
+
+        $atributos = [
+            'producto'              => TextoCatalogo::normalizar((string) $datos['producto']),
+            'precio_compra_con_igv' => (float) $datos['precio_compra'],
+        ];
+
+        if (filled($datos['detalle'] ?? null)) {
+            $atributos['detalle'] = TextoCatalogo::normalizar((string) $datos['detalle']);
+        }
+
+        $ficha = Ficha::create([
+            'product_id'   => $producto->id,
+            'categoria'    => $datos['categoria'],
+            'marca'        => $this->normalizarMarca((string) $datos['marca']),
+            'atributos'    => $atributos,
+            'estado'       => Ficha::APROBADO,
+            'origen'       => $datos['origen'] ?? 'compra',
+            'aprobado_por' => Auth::id(),
+            'aprobado_at'  => now(),
+        ]);
+
+        $this->sincronizarImpuesto($producto);
+
+        return $ficha;
+    }
+
+    /**
+     * Los precios de la tienda ya incluyen IGV: el producto lleva el impuesto de venta
+     * para que el POS separe la base y el impuesto en la boleta.
+     */
+    private function sincronizarImpuesto(Product $producto): void
+    {
+        $impuesto = Tax::query()
+            ->where('company_id', $producto->company_id)
+            ->where('type_tax_use', 'sale')
+            ->where('amount', 18)
+            ->where('name', 'like', 'IGV%')
+            ->orderBy('id')
+            ->first();
+
+        if (! $impuesto) {
+            return;
+        }
+
+        $producto->productTaxes()->syncWithoutDetaching([$impuesto->id]);
     }
 
     /**

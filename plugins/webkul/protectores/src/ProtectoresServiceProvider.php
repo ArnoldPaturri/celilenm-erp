@@ -37,6 +37,7 @@ class ProtectoresServiceProvider extends PackageServiceProvider
                 '2026_12_05_000006_create_protectores_producto_adicional_table',
                 '2026_12_11_000001_create_protectores_fichas_table',
                 '2026_12_11_000002_create_protectores_alias_proveedor_table',
+                '2026_12_13_000001_configurar_empresa_e_igv',
             ])
             ->runsMigrations()
             ->hasSeeder('Webkul\\Protectores\\Database\\Seeders\\DatabaseSeeder')
@@ -63,16 +64,16 @@ class ProtectoresServiceProvider extends PackageServiceProvider
             Gate::policy($model, CatalogoPolicy::class);
         }
 
-        if (! Package::isPluginInstalled(static::$name)) {
-            return;
-        }
-
         Product::resolveRelationUsing('modelosCompatibles', fn (Product $product) => $product
             ->belongsToMany(ModeloEquipo::class, 'protectores_compatibilidades', 'product_id', 'modelo_id')->withTimestamps());
         Product::resolveRelationUsing('materialesProtector', fn (Product $product) => $product
             ->belongsToMany(Material::class, 'protectores_producto_material', 'product_id', 'material_id')->withTimestamps());
         Product::resolveRelationUsing('adicionalesProtector', fn (Product $product) => $product
             ->belongsToMany(Adicional::class, 'protectores_producto_adicional', 'product_id', 'adicional_id')->withTimestamps());
+
+        if (! Package::isPluginInstalled(static::$name)) {
+            return;
+        }
 
         ProductSchemaRegistry::form('left.general.after', fn () => FichaProtector::make());
         ProductSchemaRegistry::eagerLoad(['modelosCompatibles']);

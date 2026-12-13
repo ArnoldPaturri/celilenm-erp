@@ -218,6 +218,8 @@ class TestBootstrapHelper
             return;
         }
 
+        static::assertTestingDatabase();
+
         static::rememberProvidersBootedBeforeFresh();
 
         static::ensureWorkerDatabase();
@@ -237,6 +239,20 @@ class TestBootstrapHelper
         static::$isERPInstalled = true;
 
         static::bootInstalledPluginProviders();
+    }
+
+    /**
+     * `migrate:fresh` borra toda la base. Nunca debe correr sobre la base real de la tienda.
+     */
+    private static function assertTestingDatabase(): void
+    {
+        $database = (string) config('database.connections.'.config('database.default').'.database');
+
+        if (! str_contains(strtolower($database), 'test')) {
+            throw new RuntimeException(
+                'Los tests ejecutan migrate:fresh y borrarían los datos. Configura una base de prueba (por ejemplo erp_tienda_test). Base actual: '.$database
+            );
+        }
     }
 
     private static function dropStalePluginMigrationPaths(): void

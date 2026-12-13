@@ -6,17 +6,13 @@ use BackedEnum;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Webkul\Accounting\Filament\Clusters\Customers\Resources\InvoiceResource;
-use Webkul\Inventory\Filament\Clusters\Operations\Resources\QuantityResource as OperationQuantityResource;
-use Webkul\Inventory\Filament\Clusters\Operations\Resources\ReceiptResource;
 use Webkul\Inventory\Filament\Clusters\Products\Resources\ProductResource;
-use Webkul\Inventory\Filament\Clusters\Reporting\Resources\QuantityResource;
 use Webkul\Peru\Filament\Clusters\Peru\Resources\CompanyProfileResource;
 use Webkul\Peru\Filament\Pages\RevisarComprobante;
 use Webkul\Peru\Filament\Pages\SireReports;
 use Webkul\Peru\Filament\Pages\SubirComprobante;
 use Webkul\Peru\Models\ComprobanteCompra;
 use Webkul\PointOfSale\Filament\Admin\Clusters\Configurations\Resources\ConfigResource;
-use Webkul\PointOfSale\Filament\Admin\Clusters\Orders\Resources\SessionResource;
 use Webkul\PointOfSale\Filament\Admin\Pages\Registers;
 use Webkul\Protectores\Filament\Clusters\Protectores\Resources\AdicionalResource;
 use Webkul\Protectores\Filament\Clusters\Protectores\Resources\MaterialResource;
@@ -42,10 +38,8 @@ class Mostrador extends Page
             [InvoiceResource::class, 'Registrar venta / factura', 'Registrar boleta o factura de cliente en el ERP.', 'heroicon-o-document-text'],
             [SubirComprobante::class, 'Registrar compra', 'Sube la foto o PDF de la factura y la app la lee.', 'heroicon-o-document-arrow-up'],
             [RevisarComprobante::class, 'Revisar compras subidas', 'Confirma los productos antes de sumar stock.', 'heroicon-o-clipboard-document-check'],
-            [ReceiptResource::class, 'Recibir mercadería', 'Registrar el ingreso de productos al almacén.', 'heroicon-o-truck'],
-            [QuantityResource::class, 'Consultar stock', 'Ver existencias por producto y ubicación.', 'heroicon-o-cube'],
-            [OperationQuantityResource::class, 'Conteo de inventario', 'Anotar lo que hay físicamente y corregir diferencias.', 'heroicon-o-clipboard-document-list'],
-            [SessionResource::class, 'Caja', 'Revisar sesiones, cobros y movimientos.', 'heroicon-o-banknotes'],
+            [StockConteo::class, 'Stock y conteo', 'Ver existencias y anotar lo que hay físicamente.', 'heroicon-o-clipboard-document-list'],
+            [CajaDelDia::class, 'Caja del día', 'Ver cobros, efectivo esperado y cerrar la caja.', 'heroicon-o-banknotes'],
         ];
         $catalog = [
             [AsistenteProducto::class, 'Alta de producto (asistente)', 'Registrar un producto nuevo con ayuda. Se aprueba antes de venderlo.', 'heroicon-o-sparkles'],

@@ -25,6 +25,7 @@ if not exist "vendor\autoload.php" (
 )
 set "APP_URL=http://127.0.0.1:8000"
 set "ASSET_URL=%APP_URL%"
+set "SESSION_LIFETIME=720"
 set "DEBUGBAR_ENABLED=false"
 
 "%ERP_PHP%" -r "exit(@fsockopen('127.0.0.1',3306) ? 0 : 1);"

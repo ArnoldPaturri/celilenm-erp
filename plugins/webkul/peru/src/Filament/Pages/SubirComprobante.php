@@ -122,16 +122,33 @@ class SubirComprobante extends Page implements HasForms
     public function subir(): void
     {
         $originales = array_merge((array) ($this->form->getState()['archivos'] ?? []), $this->pegados);
-        $archivos = $this->sinDuplicados($originales);
-
-        if (! $archivos && $originales) {
-            Notification::make()->title('Esta imagen ya estaba registrada')->body('Ya tienes este comprobante pendiente de revisión, así que no se duplicó.')->warning()->persistent()->send();
-            $this->redirect(RevisarComprobante::getUrl(panel: 'admin'));
-
-            return;
-        }
+        $clasificacion = $this->clasificarDuplicados($originales);
+        $archivos = $clasificacion['nuevas'];
 
         if (! $archivos) {
+            if ($clasificacion['confirmadas'] > 0) {
+                Notification::make()
+                    ->title('Este comprobante ya está registrado')
+                    ->body('Ya se usó en una compra confirmada. Si necesitas corregirla, revisa la compra que ya existe en lugar de subirla otra vez.')
+                    ->warning()
+                    ->persistent()
+                    ->send();
+
+                return;
+            }
+
+            if ($clasificacion['pendientes'] > 0) {
+                Notification::make()
+                    ->title('Este comprobante ya está pendiente')
+                    ->body('Ya lo subiste y está esperando revisión, así que no se duplicó.')
+                    ->warning()
+                    ->persistent()
+                    ->send();
+                $this->redirect(RevisarComprobante::getUrl(panel: 'admin'));
+
+                return;
+            }
+
             Notification::make()->title('No hay archivos')->body('Elige archivos o pega una imagen con Ctrl+V.')->warning()->send();
 
             return;
@@ -160,9 +177,12 @@ class SubirComprobante extends Page implements HasForms
         $this->form->fill([]);
         $this->pegados = [];
 
+        $omitidos = $clasificacion['pendientes'] + $clasificacion['confirmadas'];
+        $extra = $omitidos > 0 ? " Se omitieron {$omitidos} archivo(s) que ya estaban registrados." : '';
+
         Notification::make()
             ->title('Comprobantes guardados')
-            ->body("Leídos automáticamente: {$leidos}. Para ingresar a mano: {$manuales}.")
+            ->body("Leídos automáticamente: {$leidos}. Para ingresar a mano: {$manuales}.{$extra}")
             ->success()
             ->persistent()
             ->send();
@@ -171,35 +191,59 @@ class SubirComprobante extends Page implements HasForms
     }
 
     /**
-     * Descarta imágenes repetidas: por contenido (md5) dentro del lote y contra comprobantes aún pendientes.
+     * Separa las imágenes nuevas de las que ya existen: por contenido (md5) dentro del lote y
+     * contra comprobantes pendientes (leído/manual) o ya confirmados.
      *
      * @param  array<int, string>  $rutas
-     * @return array<int, string>
+     * @return array{nuevas: array<int, string>, pendientes: int, confirmadas: int}
      */
-    private function sinDuplicados(array $rutas): array
+    private function clasificarDuplicados(array $rutas): array
     {
         $vistos = [];
         foreach (ComprobanteCompra::query()
-            ->whereIn('status', [ComprobanteCompra::PENDIENTE, ComprobanteCompra::LEIDO, ComprobanteCompra::MANUAL])
-            ->get(['file_path']) as $existente) {
+            ->whereIn('status', [
+                ComprobanteCompra::PENDIENTE,
+                ComprobanteCompra::LEIDO,
+                ComprobanteCompra::MANUAL,
+                ComprobanteCompra::CONFIRMADO,
+            ])
+            ->latest('id')
+            ->limit(300)
+            ->get(['file_path', 'status']) as $existente) {
             $hash = $this->hashArchivo($existente->file_path);
             if ($hash !== null) {
-                $vistos[$hash] = true;
+                $vistos[$hash] = $existente->status;
             }
         }
 
-        $unicas = [];
+        $nuevas = [];
+        $enLote = [];
+        $pendientes = 0;
+        $confirmadas = 0;
+
         foreach ($rutas as $ruta) {
             $hash = $this->hashArchivo($ruta) ?? ('ruta:'.$ruta);
-            if (isset($vistos[$hash])) {
+
+            if (isset($enLote[$hash])) {
                 continue;
             }
 
-            $vistos[$hash] = true;
-            $unicas[] = $ruta;
+            $enLote[$hash] = true;
+
+            if (isset($vistos[$hash])) {
+                $vistos[$hash] === ComprobanteCompra::CONFIRMADO ? $confirmadas++ : $pendientes++;
+
+                continue;
+            }
+
+            $nuevas[] = $ruta;
         }
 
-        return $unicas;
+        return [
+            'nuevas'      => $nuevas,
+            'pendientes'  => $pendientes,
+            'confirmadas' => $confirmadas,
+        ];
     }
 
     private function hashArchivo(string $ruta): ?string

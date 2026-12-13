@@ -381,6 +381,107 @@ class RevisarComprobante extends Page implements HasForms
                 ->requiresConfirmation()
                 ->modalDescription('Se creará la factura de proveedor separando subtotal e IGV. Si “Ingresar al inventario” está activo, también entrará stock; si está apagado (compra histórica), solo quedará el registro para conciliar SIRE. El comprobante quedará adjunto.')
                 ->action('confirmar'),
+            Action::make('crearProductos')
+                ->label('Crear productos de las líneas')
+                ->icon('heroicon-o-sparkles')
+                ->color('warning')
+                ->visible(fn (): bool => $this->filasSinProducto() !== [])
+                ->modalHeading('Crear los productos que faltan')
+                ->modalDescription('Elige la categoría, el producto y la marca de cada línea. Se crearán aprobados y quedarán seleccionados en la factura. Después confirma la compra.')
+                ->modalWidth('4xl')
+                ->modalSubmitActionLabel('Crear y seleccionar')
+                ->fillForm(fn (): array => ['filas' => $this->filasSinProducto()])
+                ->schema([
+                    Repeater::make('filas')
+                        ->label('Líneas sin producto')
+                        ->addable(false)
+                        ->deletable(false)
+                        ->reorderable(false)
+                        ->columns(2)
+                        ->schema([
+                            Textarea::make('descripcion')
+                                ->label('Lo que dice la factura')
+                                ->rows(2)
+                                ->disabled()
+                                ->dehydrated()
+                                ->columnSpanFull(),
+                            Select::make('categoria')
+                                ->label('Categoría (grupo)')
+                                ->options(Catalogo::opcionesCategoria())
+                                ->live()
+                                ->required(),
+                            Select::make('producto')
+                                ->label('Producto (qué es)')
+                                ->options(fn (Get $get): array => Catalogo::opcionesProductosPara((string) $get('categoria')))
+                                ->searchable()
+                                ->required(),
+                            TextInput::make('marca')
+                                ->label('Marca')
+                                ->placeholder('Ejemplo: Epson, Genérico')
+                                ->maxLength(100)
+                                ->required(),
+                            TextInput::make('detalle')
+                                ->label('Detalle (color, modelo, presentación)')
+                                ->maxLength(120),
+                            TextInput::make('precio_compra')
+                                ->label('Precio de compra con IGV (S/)')
+                                ->numeric()
+                                ->minValue(0.01)
+                                ->required(),
+                            TextInput::make('margen')
+                                ->label('Ganancia (%)')
+                                ->numeric()
+                                ->minValue(0)
+                                ->default(40)
+                                ->required(),
+                        ]),
+                ])
+                ->action(function (array $data): void {
+                    $servicio = app(FichaService::class);
+                    $creados = 0;
+                    $errores = [];
+
+                    foreach ($data['filas'] ?? [] as $fila) {
+                        $precioCompra = (float) ($fila['precio_compra'] ?? 0);
+                        $margen = (float) ($fila['margen'] ?? 40);
+                        $precioVenta = round($precioCompra * (1 + ($margen / 100)), 2);
+
+                        try {
+                            $ficha = $servicio->crearAprobadoDesdeCompra([
+                                'categoria'     => $fila['categoria'],
+                                'producto'      => $fila['producto'],
+                                'marca'         => $fila['marca'],
+                                'detalle'       => $fila['detalle'] ?? null,
+                                'precio_compra' => $precioCompra,
+                                'precio_venta'  => $precioVenta,
+                                'origen'        => 'revision',
+                            ]);
+
+                            $this->asignarProductoALinea((string) ($fila['descripcion'] ?? ''), (int) $ficha->product_id);
+                            $creados++;
+                        } catch (\Throwable $exception) {
+                            $errores[] = ($fila['descripcion'] ?? 'Línea').': '.$exception->getMessage();
+                        }
+                    }
+
+                    $this->form->fill($this->data);
+
+                    $notification = Notification::make()
+                        ->title("Productos creados: {$creados}");
+
+                    if ($errores) {
+                        $notification
+                            ->body('No se pudieron crear: '.implode(' | ', $errores))
+                            ->warning()
+                            ->persistent();
+                    } else {
+                        $notification
+                            ->body('Ya están aprobados y seleccionados en las líneas. Revisa precios y confirma la compra.')
+                            ->success();
+                    }
+
+                    $notification->send();
+                }),
         ];
     }
 
@@ -488,6 +589,41 @@ class RevisarComprobante extends Page implements HasForms
             ->mapWithKeys(fn (Ficha $f): array => [$f->product_id => $f->producto->name])
             ->sort()
             ->all();
+    }
+
+    /**
+     * Líneas del comprobante que todavía no tienen un producto elegido.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function filasSinProducto(): array
+    {
+        return collect($this->data['lineas'] ?? [])
+            ->filter(fn (array $linea): bool => blank($linea['producto_id'] ?? null))
+            ->map(fn (array $linea): array => [
+                'descripcion'   => (string) ($linea['descripcion'] ?? ''),
+                'categoria'     => null,
+                'producto'      => null,
+                'marca'         => '',
+                'detalle'       => '',
+                'precio_compra' => (float) ($linea['precio_unitario'] ?? 0),
+                'margen'        => 40,
+            ])
+            ->values()
+            ->all();
+    }
+
+    private function asignarProductoALinea(string $descripcion, int $productoId): void
+    {
+        $buscada = mb_strtoupper(trim($descripcion), 'UTF-8');
+
+        foreach ($this->data['lineas'] ?? [] as $clave => $linea) {
+            $actual = mb_strtoupper(trim((string) ($linea['descripcion'] ?? '')), 'UTF-8');
+
+            if ($actual === $buscada) {
+                $this->data['lineas'][$clave]['producto_id'] = $productoId;
+            }
+        }
     }
 
     /**

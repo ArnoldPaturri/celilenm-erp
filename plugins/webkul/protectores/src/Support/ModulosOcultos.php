@@ -8,7 +8,9 @@ use Filament\Resources\Resource;
 use Webkul\Peru\Filament\Clusters\Peru;
 use Webkul\Peru\Filament\Pages\SireReports;
 use Webkul\Peru\Filament\Pages\SubirComprobante;
+use Webkul\Protectores\Filament\Pages\CajaDelDia;
 use Webkul\Protectores\Filament\Pages\Mostrador;
+use Webkul\Protectores\Filament\Pages\StockConteo;
 use Webkul\Support\Filament\Customization\PanelCustomizer;
 
 class ModulosOcultos
@@ -86,6 +88,8 @@ class ModulosOcultos
             SireReports::class,
             SubirComprobante::class,
             Mostrador::class,
+            StockConteo::class,
+            CajaDelDia::class,
         ];
 
         if (self::$ocultosCache !== null) {

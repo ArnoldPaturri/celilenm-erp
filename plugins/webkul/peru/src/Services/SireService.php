@@ -6,6 +6,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Webkul\Account\Models\Move;
 use Webkul\Peru\Models\CompanyProfile;
@@ -656,6 +657,7 @@ class SireService
         }
 
         $header = str_getcsv((string) array_shift($lines), '|');
+        $claves = array_map(fn ($key): string => $this->claveColumna((string) $key), $header);
         $rows = [];
 
         foreach ($lines as $line) {
@@ -664,25 +666,52 @@ class SireService
             }
             $cols = str_getcsv($line, '|');
             $row = [];
-            foreach ($header as $index => $key) {
-                $row[trim((string) $key)] = $cols[$index] ?? null;
+            foreach ($claves as $index => $clave) {
+                $row[$clave] = $cols[$index] ?? null;
             }
 
+            $documento = $this->datoColumna($row, 'nro doc identidad');
+            $nombre = $this->datoColumna($row, 'apellidos nombres razon social');
+
             $rows[] = [
-                'fecha'          => $row['Fecha de emisión'] ?? $row['Fecha de emision'] ?? null,
-                'tipo'           => $row['Tipo CP/Doc.'] ?? null,
-                'serie'          => $row['Serie del CDP'] ?? null,
-                'numero'         => $row['Nro CP o Doc. Nro Inicial (Rango)'] ?? null,
-                'cliente_doc'    => $row['Nro Doc Identidad'] ?? null,
-                'cliente_nombre' => $row['Apellidos Nombres/ Razón Social'] ?? $row['Apellidos Nombres/ Razon Social'] ?? null,
-                'total'          => (float) str_replace(',', '', (string) ($row['Total CP'] ?? '0')),
-                'moneda'         => $row['Moneda'] ?? null,
-                'estado'         => $row['Est. Comp'] ?? null,
-                'car_sunat'      => $row['CAR SUNAT'] ?? null,
+                'fecha'            => $this->datoColumna($row, 'fecha de emision'),
+                'tipo'             => $this->datoColumna($row, 'tipo cp doc'),
+                'serie'            => $this->datoColumna($row, 'serie del cdp'),
+                'numero'           => $this->datoColumna($row, 'nro cp o doc nro inicial rango'),
+                'cliente_doc'      => $documento,
+                'ruc'              => $documento,
+                'cliente_nombre'   => $nombre,
+                'proveedor_nombre' => $nombre,
+                'total'            => (float) str_replace(',', '', (string) ($this->datoColumna($row, 'total cp') ?? '0')),
+                'moneda'           => $this->datoColumna($row, 'moneda'),
+                'estado'           => $this->datoColumna($row, 'est comp'),
+                'car_sunat'        => $this->datoColumna($row, 'car sunat'),
             ];
         }
 
         return $rows;
+    }
+
+    /**
+     * Normaliza el nombre de una columna del TXT de SUNAT: sin tildes, sin signos y
+     * con un solo espacio. Así "Razón  Social" y "Razon Social" son la misma columna.
+     */
+    private function claveColumna(string $clave): string
+    {
+        $texto = Str::ascii(mb_strtolower(trim($clave), 'UTF-8'));
+        $texto = preg_replace('/[^a-z0-9]+/', ' ', $texto) ?? $texto;
+
+        return trim(preg_replace('/\s+/', ' ', $texto) ?? $texto);
+    }
+
+    /**
+     * @param  array<string, string|null>  $row
+     */
+    private function datoColumna(array $row, string $clave): ?string
+    {
+        $valor = $row[$this->claveColumna($clave)] ?? null;
+
+        return filled($valor) ? trim((string) $valor) : null;
     }
 
     private function findLatestFile(CompanyProfile $profile, string $period, string $kind, string $extension): ?string
