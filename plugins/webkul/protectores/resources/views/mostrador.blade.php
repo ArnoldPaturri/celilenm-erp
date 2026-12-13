@@ -18,7 +18,7 @@
                 @forelse ($operations as $item)
                     <a class="tienda-operacion" href="{{ $item['url'] }}">
                         <span class="tienda-icono" aria-hidden="true">@svg($item['icon'])</span>
-                        <span class="tienda-etiqueta">{{ $item['label'] }}</span>
+                        <span class="tienda-etiqueta">{{ $item['label'] }}@if (($item['label'] ?? '') === 'Revisar compras subidas' && ($pendientes ?? 0) > 0)<span style="background:#dc2626; color:#fff; border-radius:999px; padding:.05rem .55rem; font-size:.85rem; font-weight:700; margin-left:.5rem; vertical-align:.2rem;">{{ $pendientes }} pendiente{{ $pendientes === 1 ? '' : 's' }}</span>@endif</span>
                         <span class="tienda-detalle">{{ $item['description'] }}</span>
                         <span class="tienda-flecha" aria-hidden="true">@svg('heroicon-m-arrow-right')</span>
                     </a>

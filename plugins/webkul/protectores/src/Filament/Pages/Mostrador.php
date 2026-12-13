@@ -14,6 +14,7 @@ use Webkul\Peru\Filament\Clusters\Peru\Resources\CompanyProfileResource;
 use Webkul\Peru\Filament\Pages\RevisarComprobante;
 use Webkul\Peru\Filament\Pages\SireReports;
 use Webkul\Peru\Filament\Pages\SubirComprobante;
+use Webkul\Peru\Models\ComprobanteCompra;
 use Webkul\PointOfSale\Filament\Admin\Clusters\Configurations\Resources\ConfigResource;
 use Webkul\PointOfSale\Filament\Admin\Clusters\Orders\Resources\SessionResource;
 use Webkul\PointOfSale\Filament\Admin\Pages\Registers;
@@ -75,6 +76,10 @@ class Mostrador extends Page
             return $links;
         };
 
-        return ['operations' => $links($operations), 'catalog' => $links($catalog)];
+        $pendientes = class_exists(ComprobanteCompra::class)
+            ? ComprobanteCompra::query()->whereIn('status', [ComprobanteCompra::LEIDO, ComprobanteCompra::MANUAL])->count()
+            : 0;
+
+        return ['operations' => $links($operations), 'catalog' => $links($catalog), 'pendientes' => $pendientes];
     }
 }

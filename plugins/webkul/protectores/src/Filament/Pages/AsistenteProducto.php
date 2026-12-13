@@ -88,6 +88,7 @@ class AsistenteProducto extends Page implements HasForms
                                     ->required(),
                             ])
                             ->createOptionUsing(fn (array $data): string => trim((string) $data['producto']))
+                            ->createOptionAction(fn (Action $action) => $action->modalWidth('5xl'))
                             ->required(),
                         Textarea::make('descripcion')
                             ->label('Descripción (como lo llama el proveedor o tú)')

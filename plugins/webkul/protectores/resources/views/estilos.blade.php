@@ -82,4 +82,11 @@
     .tienda h2::before { content: ""; display: inline-block; width: .85em; height: .85em; margin-right: .5rem; vertical-align: -.08em; clip-path: polygon(0 100%, 50% 0, 100% 100%); background: linear-gradient(135deg, var(--celilen-indigo) 0 50%, var(--celilen-celeste) 50% 75%, var(--celilen-menta) 75% 100%); }
     .tienda-etiqueta { font-size: 1.45rem; }
     .tienda-detalle { font-size: 1.05rem; }
+
+    /* Frontend diario: modales legibles, busqueda comoda y tablas claras */
+    .fi-modal-content { max-height: 88vh; overflow-y: auto; }
+    .fi-topbar .fi-input { min-height: 2.75rem; }
+    .fi-sidebar-item-active > :is(a, button) { box-shadow: inset 4px 0 0 var(--celilen-celeste); }
+    .fi-ta-row:hover { background: var(--tienda-suave); }
+    .fi-ta-row:hover .fi-ta-text { color: inherit; }
 </style>

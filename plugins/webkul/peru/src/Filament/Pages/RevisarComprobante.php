@@ -158,6 +158,7 @@ class RevisarComprobante extends Page implements HasForms
                                                     ->required(),
                                             ])
                                             ->createOptionUsing(fn (array $data): string => trim((string) $data['producto']))
+                                            ->createOptionAction(fn (Action $action) => $action->modalWidth('5xl'))
                                             ->required(),
                                         Select::make('equipos')
                                             ->label('Equipo compatible')
