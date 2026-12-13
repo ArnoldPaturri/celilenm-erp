@@ -161,6 +161,18 @@ it('ingresa stock al costo neto cuando la compra no es histórica', function ():
         ->and((float) Product::query()->findOrFail($productoId)->cost)->toBe(25.85);
 });
 
+it('promedia el costo una sola vez si el producto viene en dos lineas', function (): void {
+    $productoId = crearCargadorAprobado(99);
+
+    app(RecepcionCompraService::class)->registrar(compraDePrueba('TEST-COSTO-DOBLE'), [
+        ['product_id' => $productoId, 'cantidad' => 2, 'precio' => 10],
+        ['product_id' => $productoId, 'cantidad' => 2, 'precio' => 20],
+    ]);
+
+    expect((float) Product::query()->findOrFail($productoId)->cost)->toBe(15.0)
+        ->and(stockEnExistencias($productoId))->toBe(4.0);
+});
+
 it('guarda marca y nombre en mayusculas y sin tildes', function (): void {
     $ficha = app(FichaService::class)->crearBorrador([
         'categoria'     => 'cargador',

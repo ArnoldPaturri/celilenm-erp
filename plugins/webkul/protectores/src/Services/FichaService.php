@@ -9,7 +9,9 @@ use Webkul\Product\Enums\ProductType;
 use Webkul\Product\Models\Category;
 use Webkul\Product\Models\Product;
 use Webkul\Protectores\Catalogo\Catalogo;
+use Webkul\Protectores\Models\Adicional;
 use Webkul\Protectores\Models\Ficha;
+use Webkul\Protectores\Models\Material;
 use Webkul\Protectores\Models\ModeloEquipo;
 use Webkul\Protectores\Support\TextoCatalogo;
 use Webkul\Support\Models\UOM;
@@ -158,6 +160,20 @@ class FichaService
         $equipos = $this->nombresEquipos($datos['equipos'] ?? []);
         if ($equipos) {
             $partes[] = implode(', ', $equipos);
+        }
+
+        if (filled($datos['material'] ?? null)) {
+            $material = Material::query()->find($datos['material']);
+            if ($material) {
+                $partes[] = $material->nombre;
+            }
+        }
+
+        foreach ((array) ($datos['adicionales'] ?? []) as $adicionalId) {
+            $adicional = Adicional::query()->find($adicionalId);
+            if ($adicional) {
+                $partes[] = $adicional->nombre;
+            }
         }
 
         $ordenAtributos = ['tamano_pantalla', 'modelo', 'codigo_modelo', 'presentacion', 'color_tinta', 'capacidad', 'conector_a', 'conector_b', 'conector', 'conexion', 'cobertura', 'compatibilidad', 'puertos', 'interfaz', 'potencia', 'longitud', 'color'];

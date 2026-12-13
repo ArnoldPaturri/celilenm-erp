@@ -108,7 +108,7 @@ class DuplicadosService
     {
         $atributos = collect($datos['atributos'] ?? [])->filter()->implode(' ');
 
-        return trim(($datos['marca'] ?? '').' '.$atributos);
+        return trim(($datos['producto'] ?? '').' '.($datos['marca'] ?? '').' '.$atributos);
     }
 
     /**

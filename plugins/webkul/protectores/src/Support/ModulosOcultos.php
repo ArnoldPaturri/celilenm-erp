@@ -32,7 +32,6 @@ class ModulosOcultos
         'Webkul\\Blog\\'          => 'blogs',
         'Webkul\\Analytic\\'      => 'analytics',
         'Webkul\\FullCalendar\\'  => 'full-calendar',
-        'Webkul\\Field\\'         => 'fields',
     ];
 
     /** @var array<int, string>|null */

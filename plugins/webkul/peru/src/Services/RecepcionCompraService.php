@@ -135,21 +135,30 @@ class RecepcionCompraService
      */
     private function actualizarCosto(array $lineas, array $stockPrevio): void
     {
+        // Si el mismo producto viene en dos líneas, se promedia una sola vez con el total recibido.
+        $agrupado = [];
         foreach ($lineas as $linea) {
             if (! isset($linea['precio'])) {
                 continue;
             }
 
-            $producto = Product::query()->findOrFail($linea['product_id']);
-            $cantidadPrevia = max(0.0, (float) ($stockPrevio[(int) $linea['product_id']] ?? 0));
-            $cantidadNueva = (float) $linea['cantidad'];
+            $pid = (int) $linea['product_id'];
+            $agrupado[$pid] ??= ['cantidad' => 0.0, 'importe' => 0.0];
+            $agrupado[$pid]['cantidad'] += (float) $linea['cantidad'];
+            $agrupado[$pid]['importe'] += (float) $linea['cantidad'] * (float) $linea['precio'];
+        }
+
+        foreach ($agrupado as $pid => $valores) {
+            $producto = Product::query()->findOrFail($pid);
+            $cantidadPrevia = max(0.0, (float) ($stockPrevio[$pid] ?? 0));
+            $cantidadNueva = $valores['cantidad'];
             $total = $cantidadPrevia + $cantidadNueva;
 
             if ($total <= 0) {
                 continue;
             }
 
-            $costoPromedio = ($cantidadPrevia * (float) $producto->cost + $cantidadNueva * (float) $linea['precio']) / $total;
+            $costoPromedio = ($cantidadPrevia * (float) $producto->cost + $valores['importe']) / $total;
 
             $producto->update(['cost' => round($costoPromedio, 2)]);
         }
