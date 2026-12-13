@@ -123,6 +123,9 @@ foreach ($ext in @('openssl', 'curl', 'mbstring', 'gd', 'intl', 'pdo_mysql', 'zi
         $lineasIni += "extension=$ext"
     }
 }
+if (Test-Path (Join-Path $extDir 'php_opcache.dll')) {
+    $lineasIni += 'zend_extension=opcache', 'opcache.enable=1', 'opcache.memory_consumption=128', 'opcache.validate_timestamps=1'
+}
 $cacert = Join-Path $phpDir 'extras\ssl\cacert.pem'
 if (Test-Path $cacert) {
     $cacertRuta = $cacert.Replace('\', '/')
@@ -233,6 +236,7 @@ if (-not (Test-Path '.env')) {
         'APP_LOCALE=en'               = 'APP_LOCALE=es'
         'APP_TIMEZONE=UTC'            = 'APP_TIMEZONE=America/Lima'
         'APP_CURRENCY=USD'            = 'APP_CURRENCY=PEN'
+        'APP_DEBUG=true'              = 'APP_DEBUG=false'
     }
     foreach ($clave in $reemplazos.Keys) {
         $contenido = $contenido.Replace($clave, $reemplazos[$clave])
