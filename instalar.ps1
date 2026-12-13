@@ -54,6 +54,18 @@ if (-not (Test-Comando 'php')) {
     exit 1
 }
 if (-not (Test-Comando 'composer')) {
+    # Respaldo oficial: descargar composer.phar y dejar un acceso directo local.
+    Write-Host 'Descargando Composer oficial (composer.phar)...'
+    try {
+        Invoke-WebRequest 'https://getcomposer.org/download/latest-stable/composer.phar' -OutFile 'composer.phar' -UseBasicParsing
+        Set-Content 'composer.bat' "@echo off`r`nphp `"%~dp0composer.phar`" %*" -Encoding ASCII
+        $env:Path = "$PSScriptRoot;$env:Path"
+        Refresh-Path
+    } catch {
+        Write-Host "No se pudo descargar Composer: $($_.Exception.Message)" -ForegroundColor Red
+    }
+}
+if (-not (Test-Comando 'composer')) {
     Write-Host 'No se encontró Composer. Instálalo desde https://getcomposer.org y vuelve a ejecutar.' -ForegroundColor Red
     exit 1
 }
