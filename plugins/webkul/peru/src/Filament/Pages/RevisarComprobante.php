@@ -32,6 +32,7 @@ use Webkul\Account\Models\Tax;
 use Webkul\Peru\Filament\Clusters\Peru;
 use Webkul\Peru\Models\ComprobanteCompra;
 use Webkul\Peru\Services\RecepcionCompraService;
+use Webkul\Peru\Support\AccesoAdministrador;
 use Webkul\Product\Models\Product;
 use Webkul\Protectores\Catalogo\Catalogo;
 use Webkul\Protectores\Models\Adicional;
@@ -63,6 +64,11 @@ class RevisarComprobante extends Page implements HasForms
 
     /** @var array<string, mixed> */
     public array $data = [];
+
+    public static function canAccess(): bool
+    {
+        return AccesoAdministrador::permitido();
+    }
 
     public function mount(): void
     {

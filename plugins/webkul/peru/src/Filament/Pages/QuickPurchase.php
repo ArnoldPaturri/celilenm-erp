@@ -24,6 +24,7 @@ use Webkul\Account\Models\Partner;
 use Webkul\Accounting\Filament\Clusters\Vendors\Resources\BillResource;
 use Webkul\Peru\Filament\Clusters\Peru;
 use Webkul\Peru\Models\CompanyProfile;
+use Webkul\Peru\Support\AccesoAdministrador;
 use Webkul\Support\Models\Company;
 
 class QuickPurchase extends Page implements HasForms
@@ -44,6 +45,11 @@ class QuickPurchase extends Page implements HasForms
 
     /** @var array<string, mixed> */
     public array $data = [];
+
+    public static function canAccess(): bool
+    {
+        return AccesoAdministrador::permitido();
+    }
 
     public function mount(): void
     {

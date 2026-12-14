@@ -47,6 +47,10 @@ class Attachment extends Model
 
     public function getUrlAttribute(): string
     {
+        if ($this->file_path && Storage::disk('local')->exists($this->file_path)) {
+            return route('chatter.adjuntos.ver', $this);
+        }
+
         return Storage::url($this->file_path);
     }
 
@@ -71,6 +75,13 @@ class Attachment extends Model
                 && Storage::disk('public')->exists($filePath)
             ) {
                 Storage::disk('public')->delete($filePath);
+            }
+
+            if (
+                $filePath
+                && Storage::disk('local')->exists($filePath)
+            ) {
+                Storage::disk('local')->delete($filePath);
             }
         });
     }

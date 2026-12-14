@@ -17,6 +17,7 @@ use Webkul\Peru\Filament\Clusters\Peru;
 use Webkul\Peru\Models\CompanyProfile;
 use Webkul\Peru\Models\ComprobanteCompra;
 use Webkul\Peru\Services\ComprobanteLectorService;
+use Webkul\Peru\Support\AccesoAdministrador;
 
 class SubirComprobante extends Page implements HasForms
 {
@@ -37,8 +38,13 @@ class SubirComprobante extends Page implements HasForms
     /** @var array<string, mixed> */
     public array $data = [];
 
-    /** @var array<int, string> Rutas (disco public) de imágenes pegadas desde el portapapeles. */
+    /** @var array<int, string> Rutas (disco privado) de imágenes pegadas desde el portapapeles. */
     public array $pegados = [];
+
+    public static function canAccess(): bool
+    {
+        return AccesoAdministrador::permitido();
+    }
 
     public function mount(): void
     {

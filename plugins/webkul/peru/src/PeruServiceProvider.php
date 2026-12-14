@@ -103,7 +103,7 @@ class PeruServiceProvider extends PackageServiceProvider
                             ->maxLength(50),
                         FileUpload::make('archivo')
                             ->label('Constancia (foto/PDF/XML)')
-                            ->disk('public')
+                            ->disk('local')
                             ->directory('peru/comprobantes/ventas')
                             ->preserveFilenames()
                             ->acceptedFileTypes(['image/*', 'application/pdf', 'text/xml', 'application/xml', '.xml'])
@@ -115,7 +115,7 @@ class PeruServiceProvider extends PackageServiceProvider
                             ? ($data['archivo'][0] ?? null)
                             : ($data['archivo'] ?? null);
 
-                        if (! is_string($ruta) || ! Storage::disk('public')->exists($ruta)) {
+                        if (! is_string($ruta) || ! Storage::disk('local')->exists($ruta)) {
                             Notification::make()->title('No se guardó la constancia')->body('El archivo no se encontró. Inténtalo de nuevo.')->danger()->send();
 
                             return;
@@ -130,11 +130,11 @@ class PeruServiceProvider extends PackageServiceProvider
                         $record->attachments()->create([
                             'company_id'         => $record->company_id,
                             'creator_id'         => Auth::id(),
-                            'file_size'          => Storage::disk('public')->size($ruta),
+                            'file_size'          => Storage::disk('local')->size($ruta),
                             'name'               => $nombre,
                             'file_path'          => $ruta,
                             'original_file_name' => $nombre,
-                            'mime_type'          => Storage::disk('public')->mimeType($ruta) ?: 'application/octet-stream',
+                            'mime_type'          => Storage::disk('local')->mimeType($ruta) ?: 'application/octet-stream',
                         ]);
 
                         Notification::make()

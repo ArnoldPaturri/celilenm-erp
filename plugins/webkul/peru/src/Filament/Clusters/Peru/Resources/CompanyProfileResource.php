@@ -14,6 +14,7 @@ use Webkul\Peru\Filament\Clusters\Peru\Resources\CompanyProfileResource\Pages\Li
 use Webkul\Peru\Filament\Clusters\Peru\Resources\CompanyProfileResource\Schemas\CompanyProfileForm;
 use Webkul\Peru\Filament\Clusters\Peru\Resources\CompanyProfileResource\Tables\CompanyProfilesTable;
 use Webkul\Peru\Models\CompanyProfile;
+use Webkul\Peru\Support\AccesoAdministrador;
 
 class CompanyProfileResource extends Resource
 {
@@ -34,6 +35,11 @@ class CompanyProfileResource extends Resource
     protected static ?string $cluster = Peru::class;
 
     protected static ?string $recordTitleAttribute = 'ruc';
+
+    public static function canAccess(): bool
+    {
+        return AccesoAdministrador::permitido();
+    }
 
     public static function getEloquentQuery(): Builder
     {

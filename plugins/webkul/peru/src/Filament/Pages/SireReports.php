@@ -17,6 +17,7 @@ use Webkul\Account\Models\Partner;
 use Webkul\Peru\Filament\Clusters\Peru;
 use Webkul\Peru\Models\CompanyProfile;
 use Webkul\Peru\Services\SireService;
+use Webkul\Peru\Support\AccesoAdministrador;
 
 class SireReports extends Page implements HasForms
 {
@@ -55,6 +56,11 @@ class SireReports extends Page implements HasForms
 
     /** @var array<int, array<string, mixed>> */
     public array $comprasErp = [];
+
+    public static function canAccess(): bool
+    {
+        return AccesoAdministrador::permitido();
+    }
 
     public function mount(): void
     {
