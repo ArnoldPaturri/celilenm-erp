@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__.'/../../../support/tests/Helpers/TestBootstrapHelper.php';
+
 use Webkul\Account\Models\Move as Factura;
 use Webkul\Account\Models\Partner;
 use Webkul\Inventory\Models\ProductQuantity;
@@ -11,6 +13,11 @@ use Webkul\Protectores\Services\FichaService;
 use Webkul\Security\Models\User;
 
 beforeEach(function (): void {
+    TestBootstrapHelper::ensurePluginInstalled('products');
+    TestBootstrapHelper::ensurePluginInstalled('accounts');
+    TestBootstrapHelper::ensurePluginInstalled('inventories');
+    TestBootstrapHelper::ensurePluginInstalled('protectores');
+    TestBootstrapHelper::ensurePluginInstalled('peru');
     $this->actingAs(User::query()->findOrFail(1));
 });
 

@@ -29,6 +29,13 @@ if errorlevel 1 (
     )
 )
 
+echo Respaldando la base y los archivos antes de actualizar...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0respaldar.ps1"
+if errorlevel 1 (
+    echo No se pudo hacer el respaldo. La actualizacion se cancela para no perder datos.
+    goto :error
+)
+
 echo Actualizando la base de datos de la tienda...
 "%ERP_PHP%" -d memory_limit=512M artisan migrate --force --no-interaction
 if errorlevel 1 goto :error

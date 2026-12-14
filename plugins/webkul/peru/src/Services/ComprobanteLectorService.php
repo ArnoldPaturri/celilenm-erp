@@ -265,7 +265,7 @@ TXT;
      */
     private function partesArchivo(ComprobanteCompra $comprobante): array
     {
-        $contenido = Storage::disk('public')->get($comprobante->file_path);
+        $contenido = Storage::disk('local')->get($comprobante->file_path);
         $mime = $comprobante->mime_type ?: 'application/octet-stream';
 
         if (str_contains($mime, 'xml') || str_ends_with(strtolower($comprobante->file_path), '.xml')) {

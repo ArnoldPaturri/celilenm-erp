@@ -8,6 +8,23 @@ return new class extends Migration
 {
     public function up(): void
     {
+        $tablasRequeridas = [
+            'companies',
+            'partners_partners',
+            'accounts_taxes',
+            'accounts_accounts',
+            'accounts_tax_partition_lines',
+            'accounts_product_taxes',
+            'products_products',
+            'inventories_warehouses',
+        ];
+
+        foreach ($tablasRequeridas as $tabla) {
+            if (! Schema::hasTable($tabla)) {
+                return;
+            }
+        }
+
         $perfil = Schema::hasTable('peru_company_profiles')
             ? DB::table('peru_company_profiles')->first()
             : null;

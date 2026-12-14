@@ -5,7 +5,7 @@
 # Modos:
 #  - Con respaldo: si existe .\respaldo\erp_tienda.sql (o el de storage/app/backups),
 #    crea la base y lo importa (incluye plugins, productos y datos).
-#  - Sin respaldo: instala el ERP vacío con erp:install (admin@tienda.local / Admin1234)
+#  - Sin respaldo: instala el ERP vacío con erp:install (admin@tienda.local con la clave que definiste)
 #    y luego activas Perú/Protectores desde Complementos.
 # En ambos casos, lo ideal es copiar ademas el .env original por USB (misma APP_KEY)
 # para conservar las claves cifradas (SOL, SIRE, Gemini) ya guardadas.
@@ -279,7 +279,10 @@ if ($respaldo) {
     }
 } else {
     Write-Host 'Sin respaldo: instalando ERP vacío (erp:install)...'
-    & $phpExe artisan erp:install --force --no-interaction --admin-name="Admin" --admin-email="admin@tienda.local" --admin-password="Admin1234" --country=PE --currency=PEN
+    $claveAdmin = Read-Host 'Clave para el admin de la tienda (minimo 8 caracteres)' -AsSecureString
+    $claveTexto = [System.Net.NetworkCredential]::new('', $claveAdmin).Password
+    if ($claveTexto.Length -lt 8) { Write-Host 'La clave debe tener al menos 8 caracteres.' -ForegroundColor Red; exit 1 }
+    & $phpExe artisan erp:install --force --no-interaction --admin-name="Admin" --admin-email="admin@tienda.local" --admin-password="$claveTexto" --country=PE --currency=PEN
     Write-Host 'Luego activa los plugins Perú y Protectores desde Complementos en el panel.' -ForegroundColor Yellow
 }
 
@@ -320,4 +323,4 @@ Write-Host ''
 Write-Host '=== Instalación lista ===' -ForegroundColor Green
 Write-Host 'Inicia la tienda con: .\iniciar_app.bat'
 Write-Host 'Luego abre: http://127.0.0.1:8000/admin/mostrador'
-Write-Host 'Ingreso: admin@tienda.local / Admin1234 (si restauraste el respaldo, usa la clave que ya tenías)'
+Write-Host 'Ingreso: admin@tienda.local con la clave que definiste (si restauraste el respaldo, usa la clave que ya tenías)'

@@ -898,7 +898,7 @@ class RevisarComprobante extends Page implements HasForms
 
     private function adjuntar(Move $move, ComprobanteCompra $comprobante): void
     {
-        $disco = Storage::disk('public');
+        $disco = Storage::disk('local');
         if (! $disco->exists($comprobante->file_path)) {
             return;
         }

@@ -56,7 +56,7 @@ class SubirComprobante extends Page implements HasForms
                         FileUpload::make('archivos')
                             ->label('Archivos')
                             ->multiple()
-                            ->disk('public')
+                            ->disk('local')
                             ->directory('peru/comprobantes/compras')
                             ->preserveFilenames()
                             ->acceptedFileTypes(['image/*', 'application/pdf', 'text/xml', 'application/xml', '.xml'])
@@ -97,11 +97,11 @@ class SubirComprobante extends Page implements HasForms
 
         $extensiones = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp', 'image/gif' => 'gif'];
         $ruta = 'peru/comprobantes/pegados/'.now()->format('YmdHis').'-'.uniqid().'.'.$extensiones[$m[1]];
-        Storage::disk('public')->put($ruta, $binario);
+        Storage::disk('local')->put($ruta, $binario);
 
-        $mimeReal = Storage::disk('public')->mimeType($ruta);
+        $mimeReal = Storage::disk('local')->mimeType($ruta);
         if (! $mimeReal || ! str_starts_with($mimeReal, 'image/')) {
-            Storage::disk('public')->delete($ruta);
+            Storage::disk('local')->delete($ruta);
             Notification::make()->title('Eso no es una imagen válida')->danger()->send();
 
             return;
@@ -114,7 +114,7 @@ class SubirComprobante extends Page implements HasForms
     {
         $ruta = $this->pegados[$indice] ?? null;
         if ($ruta) {
-            Storage::disk('public')->delete($ruta);
+            Storage::disk('local')->delete($ruta);
             array_splice($this->pegados, $indice, 1);
         }
     }
@@ -166,7 +166,7 @@ class SubirComprobante extends Page implements HasForms
                 'creator_id'    => Auth::id(),
                 'file_path'     => $ruta,
                 'original_name' => basename($ruta),
-                'mime_type'     => Storage::disk('public')->mimeType($ruta),
+                'mime_type'     => Storage::disk('local')->mimeType($ruta),
                 'status'        => ComprobanteCompra::PENDIENTE,
             ]);
 
@@ -246,9 +246,22 @@ class SubirComprobante extends Page implements HasForms
         ];
     }
 
+    public function vistaPrevia(string $ruta): string
+    {
+        $disco = Storage::disk('local');
+
+        if (! $disco->exists($ruta)) {
+            return '';
+        }
+
+        $mime = $disco->mimeType($ruta) ?: 'image/png';
+
+        return 'data:'.$mime.';base64,'.base64_encode($disco->get($ruta));
+    }
+
     private function hashArchivo(string $ruta): ?string
     {
-        $disco = Storage::disk('public');
+        $disco = Storage::disk('local');
         if (! $disco->exists($ruta)) {
             return null;
         }

@@ -105,7 +105,7 @@ class QuickPurchase extends Page implements HasForms
                             ->maxLength(255),
                         FileUpload::make('attachment')
                             ->label('Foto/PDF/XML del comprobante')
-                            ->disk('public')
+                            ->disk('local')
                             ->directory('peru/comprobantes/compras')
                             ->preserveFilenames()
                             ->acceptedFileTypes(['image/*', 'application/pdf', 'text/xml', 'application/xml', '.xml'])
@@ -231,7 +231,7 @@ class QuickPurchase extends Page implements HasForms
                 continue;
             }
 
-            $disk = Storage::disk('public');
+            $disk = Storage::disk('local');
             if (! $disk->exists($item)) {
                 continue;
             }

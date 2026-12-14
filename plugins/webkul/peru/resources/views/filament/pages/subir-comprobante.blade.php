@@ -12,7 +12,7 @@
         <div style="display:flex; flex-wrap:wrap; gap:1rem; margin-bottom:1rem;">
             @foreach ($pegados as $i => $ruta)
                 <div style="text-align:center;">
-                    <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($ruta) }}" alt="Comprobante pegado" style="max-width:220px; max-height:300px; border-radius:.5rem; border:1px solid rgba(128,128,128,.35);">
+                    <img src="{{ $this->vistaPrevia($ruta) }}" alt="Comprobante pegado" style="max-width:220px; max-height:300px; border-radius:.5rem; border:1px solid rgba(128,128,128,.35);">
                     <div style="margin-top:.35rem;">
                         <x-filament::button wire:click="quitarPegado({{ $i }})" type="button" color="danger" size="xs">
                             Quitar

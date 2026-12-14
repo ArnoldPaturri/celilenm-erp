@@ -1,13 +1,20 @@
 <?php
 
+require_once __DIR__.'/../../../support/tests/Helpers/TestBootstrapHelper.php';
+
 use Illuminate\Support\Facades\Storage;
 use Webkul\Peru\Filament\Pages\SubirComprobante;
 use Webkul\Peru\Models\ComprobanteCompra;
 use Webkul\Security\Models\User;
 
 beforeEach(function (): void {
+    TestBootstrapHelper::ensurePluginInstalled('products');
+    TestBootstrapHelper::ensurePluginInstalled('accounts');
+    TestBootstrapHelper::ensurePluginInstalled('inventories');
+    TestBootstrapHelper::ensurePluginInstalled('protectores');
+    TestBootstrapHelper::ensurePluginInstalled('peru');
     $this->actingAs(User::query()->findOrFail(1));
-    Storage::fake('public');
+    Storage::fake('local');
 
     $this->clasificar = function (array $rutas): array {
         $metodo = new ReflectionMethod(SubirComprobante::class, 'clasificarDuplicados');
@@ -18,9 +25,9 @@ beforeEach(function (): void {
 });
 
 it('descarta la misma imagen subida dos veces en el mismo lote', function (): void {
-    Storage::disk('public')->put('test/a.png', 'mismo-contenido');
-    Storage::disk('public')->put('test/b.png', 'mismo-contenido');
-    Storage::disk('public')->put('test/c.jpg', 'otro-contenido');
+    Storage::disk('local')->put('test/a.png', 'mismo-contenido');
+    Storage::disk('local')->put('test/b.png', 'mismo-contenido');
+    Storage::disk('local')->put('test/c.jpg', 'otro-contenido');
 
     $resultado = ($this->clasificar)(['test/a.png', 'test/b.png', 'test/c.jpg']);
 
@@ -30,7 +37,7 @@ it('descarta la misma imagen subida dos veces en el mismo lote', function (): vo
 });
 
 it('avisa cuando la imagen ya estÃ¡ registrada en una compra confirmada', function (): void {
-    Storage::disk('public')->put('test/ya-registrada.png', 'contenido-confirmado');
+    Storage::disk('local')->put('test/ya-registrada.png', 'contenido-confirmado');
 
     ComprobanteCompra::query()->create([
         'company_id'    => 1,
@@ -48,7 +55,7 @@ it('avisa cuando la imagen ya estÃ¡ registrada en una compra confirmada', func
 });
 
 it('avisa cuando la imagen ya estÃ¡ pendiente de revisiÃ³n', function (): void {
-    Storage::disk('public')->put('test/pendiente.png', 'contenido-pendiente');
+    Storage::disk('local')->put('test/pendiente.png', 'contenido-pendiente');
 
     ComprobanteCompra::query()->create([
         'company_id'    => 1,

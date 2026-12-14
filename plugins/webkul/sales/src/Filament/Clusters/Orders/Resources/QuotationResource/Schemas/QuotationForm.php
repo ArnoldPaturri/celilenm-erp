@@ -96,7 +96,6 @@ class QuotationForm
                                                     ->where(hide_deleted_unless_selected($state))
                                             )
                                             ->searchable()
-                                            ->preload()
                                             ->required()
                                             ->createOptionForm(fn (Schema $schema) => CustomerResource::form($schema))
                                             ->live()

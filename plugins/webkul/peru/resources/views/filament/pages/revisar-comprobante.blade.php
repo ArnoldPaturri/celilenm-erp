@@ -40,16 +40,16 @@
         </style>
         @php($actual = $this->comprobanteActual())
         <div class="revision-grid">
-            @if ($actual && \Illuminate\Support\Facades\Storage::disk('public')->exists($actual->file_path))
+            @if ($actual && \Illuminate\Support\Facades\Storage::disk('local')->exists($actual->file_path))
                 <div class="revision-foto">
                     <p style="margin:0 0 .5rem 0; font-weight:600;">Foto/PDF subido</p>
                     @if (str_starts_with((string) $actual->mime_type, 'image/'))
-                        <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($actual->file_path) }}" alt="Comprobante subido">
+                        <img src="{{ route('peru.comprobantes.ver', $actual->id) }}" alt="Comprobante subido">
                     @elseif ($actual->mime_type === 'application/pdf' || str_ends_with(strtolower($actual->file_path), '.pdf'))
-                        <iframe src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($actual->file_path) }}" title="Comprobante PDF" style="width:100%; height:520px; border:1px solid rgba(128,128,128,.35); border-radius:.5rem;"></iframe>
-                        <p style="margin:.5rem 0 0 0;"><a href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($actual->file_path) }}" target="_blank" rel="noopener">Abrir PDF en otra pestaña</a></p>
+                        <iframe src="{{ route('peru.comprobantes.ver', $actual->id) }}" title="Comprobante PDF" style="width:100%; height:520px; border:1px solid rgba(128,128,128,.35); border-radius:.5rem;"></iframe>
+                        <p style="margin:.5rem 0 0 0;"><a href="{{ route('peru.comprobantes.ver', $actual->id) }}" target="_blank" rel="noopener">Abrir PDF en otra pestaña</a></p>
                     @else
-                        <p style="margin:0;"><a href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($actual->file_path) }}" target="_blank" rel="noopener">Abrir archivo subido</a></p>
+                        <p style="margin:0;"><a href="{{ route('peru.comprobantes.ver', $actual->id) }}" target="_blank" rel="noopener">Abrir archivo subido</a></p>
                     @endif
                     <p style="margin:.5rem 0 0 0; font-size:.9rem;">{{ $actual->original_name }}</p>
                     <p style="margin:.25rem 0 0 0;">Compara la foto contra cada línea del formulario antes de confirmar.</p>
