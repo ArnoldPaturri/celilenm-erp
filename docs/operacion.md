@@ -13,7 +13,7 @@ Si la PC se reinició, MariaDB no arranca sola salvo que hayas registrado las ta
 ## Actualizar el sistema
 
 ```powershell
-git pull origin master
+git pull origin main
 .\actualizar.bat
 ```
 

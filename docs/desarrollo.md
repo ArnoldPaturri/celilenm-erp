@@ -35,7 +35,7 @@ vendor\bin\pint --dirty --format agent
 
 ## Flujo de trabajo con git
 
-- Rama de trabajo: `celilenm-main`. Remoto propio: `celilenm` (GitHub `ArnoldPaturri/celilenm-erp`). Se publica con `git push celilenm celilenm-main:master`.
+- Rama de trabajo: `celilenm-main`. Remoto propio: `celilenm` (GitHub `ArnoldPaturri/celilenm-erp`). La única rama publicada es **`main`** (la predeterminada del repo) y se publica con `git push celilenm celilenm-main:main`.
 - `origin` apunta al repo oficial de AureusERP **solo para leer/actualizar la base**. Nunca hacer push a `origin`.
 - Nunca commitear `.env`, `storage/app/backups`, `storage/app/private`, respaldos ni `mariadb-data` (ya están en `.gitignore`; verificar con `git status` antes de cada commit).
 - Cambios en archivos del proveedor: anotarlos en la tabla de [arquitectura.md](arquitectura.md#inventario-de-parches-al-código-del-proveedor) en el mismo commit.
