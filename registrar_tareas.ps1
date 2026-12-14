@@ -29,6 +29,7 @@ if (-not $php) {
 $raiz = $PSScriptRoot
 $configuracion = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
 
+try {
 $accionBase = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/d /c iniciar_bd.bat silencioso' -WorkingDirectory $raiz
 Register-ScheduledTask -TaskName 'CELILENM-BaseDatos' -Action $accionBase `
     -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Settings $configuracion -Force | Out-Null
@@ -46,6 +47,12 @@ $accionRespaldo = New-ScheduledTaskAction -Execute 'powershell.exe' `
     -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command `"$comandoRespaldo`"" -WorkingDirectory $raiz
 Register-ScheduledTask -TaskName 'CELILENM-Respaldo' -Action $accionRespaldo `
     -Trigger (New-ScheduledTaskTrigger -Daily -At '22:00') -Settings $configuracion -Force | Out-Null
+
+} catch {
+    Write-Host 'No se pudieron registrar las tareas: Windows no dio permiso.' -ForegroundColor Red
+    Write-Host 'Abre PowerShell como administrador (clic derecho > Ejecutar como administrador) y vuelve a ejecutar este script.' -ForegroundColor Yellow
+    exit 1
+}
 
 Write-Host 'Tareas registradas:'
 Get-ScheduledTask -TaskName $tareas | Select-Object TaskName, State | Format-Table -AutoSize | Out-String | Write-Host
