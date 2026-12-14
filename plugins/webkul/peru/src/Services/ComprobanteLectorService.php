@@ -210,22 +210,7 @@ TXT;
 
     private function normalizarReferencia(mixed $valor): ?string
     {
-        $texto = strtoupper(trim((string) ($valor ?? '')));
-        if ($texto === '') {
-            return null;
-        }
-
-        if (preg_match('/^([A-Z]+)(\d+)-0*(\d+)$/', $texto, $m)) {
-            $serie = $m[1].str_pad($m[2], max(0, 4 - strlen($m[1])), '0', STR_PAD_LEFT);
-
-            return $serie.'-'.(int) $m[3];
-        }
-
-        if (preg_match('/^([A-Z0-9]+)-0*(\d+)$/', $texto, $m)) {
-            return $m[1].'-'.(int) $m[2];
-        }
-
-        return $texto;
+        return RegistroCompraService::normalizarReferencia($valor);
     }
 
     /**
