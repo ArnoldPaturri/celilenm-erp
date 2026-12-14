@@ -14,11 +14,11 @@ Este documento te explica cómo poner en marcha el ERP de tu tienda paso a paso.
    powershell -ExecutionPolicy Bypass -File .\instalar.ps1
    ```
 
-   `instalar.ps1` instala con winget lo que falte (PHP 8.3, MariaDB 13.1, Composer, Git), ejecuta `composer install`, crea el `.env` si no existe y prepara la base de datos. Si colocas el respaldo en `respaldo\erp_tienda.sql`, lo importa automáticamente (incluye productos, compras y configuración). Sin respaldo instala el ERP vacío con `erp:install`.
+   `instalar.ps1` instala con winget lo que falte (PHP 8.3, MariaDB 13.1, Composer, Git, Node.js), ejecuta `composer install`, crea el `.env` si no existe y prepara la base de datos. Si encuentra un respaldo completo (`celilenm_*.zip` generado por `respaldar.ps1` en `respaldo\` o `..\respaldos\`), restaura base, `.env` y archivos privados. Si solo hay `respaldo\erp_tienda.sql`, lo importa. Sin respaldo instala el ERP vacío y activa automáticamente los plugins Productos, Cuentas, Inventario, Punto de venta, Perú y Protectores. Al final verifica la instalación (`Instalación lista y verificada`).
 
 2. Copia por USB, **sin tocar su contenido**:
-   - El `.env` original —misma `APP_KEY`— para conservar las claves cifradas ya guardadas (SOL, SIRE, Gemini). Si generas una `.env` nueva, esas claves se deberán volver a pegar en **Empresa (SUNAT)**.
-   - `respaldo\erp_tienda.sql` —o usa directamente la carpeta `mariadb-data` de la PC actual—.
+   - El respaldo completo `celilenm_*.zip` (incluye base, `.env` con la misma `APP_KEY` y archivos privados): conserva las claves cifradas ya guardadas (SOL, SIRE, Gemini). Si generas una `.env` nueva, esas claves se deberán volver a pegar en **Empresa (SUNAT)**.
+   - Solo si no tienes el zip: el `.env` original y `respaldo\erp_tienda.sql`.
 
 3. Inicia con `iniciar_bd.bat` o directamente `iniciar_app.bat`.
 
@@ -48,7 +48,7 @@ Abre `iniciar_app.bat` y mantén abierta su ventana. El iniciador conecta con la
 | Campo | Valor |
 |-------|-------|
 | Correo electrónico | `admin@tienda.local` |
-| Contraseña | `Admin1234` |
+| Contraseña | `Admin1234` en la PC de desarrollo. En la laptop manda la clave del respaldo o la definida al instalar con `instalar.ps1` (ya no hay clave fija). |
 
 ---
 
@@ -56,10 +56,11 @@ Abre `iniciar_app.bat` y mantén abierta su ventana. El iniciador conecta con la
 
 | Acción | Qué permite hacer |
 | --- | --- |
-| Vender | Abrir la caja del punto de venta y seleccionar productos para el cobro. |
-| Recibir mercadería | Registrar las unidades recibidas y confirmar el ingreso al almacén. |
-| Consultar stock | Consultar las existencias por producto y ubicación. |
-| Caja | Revisar sesiones, pedidos y pagos registrados. |
+| Vender | Abrir el punto de venta y seleccionar productos para el cobro. |
+| Registrar compra | Subir la foto/PDF de la factura del proveedor (o pegarla con Ctrl+V) para registrar la compra. |
+| Revisar compras subidas | Confirmar proveedor, productos, subtotal e IGV antes de sumar stock. |
+| Stock y conteo | Ver existencias (incluye ceros) y anotar lo que hay físicamente en la tienda. |
+| Caja del día | Ver cobros del día, efectivo esperado y cerrar la caja. |
 
 Para dar de alta una presentación, entra en **Productos y precios → Nuevo producto**. Registra el SKU, costo y precio. En **Ficha de protector** selecciona los equipos compatibles, materiales y adicionales. Puedes agregar valores nuevos desde el mismo formulario. Varios equipos compatibles comparten el stock del SKU.
 

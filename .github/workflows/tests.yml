@@ -1,0 +1,53 @@
+name: Tests (modulos propios)
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: erp_tienda_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: erp_tienda_test
+      DB_USERNAME: root
+      DB_PASSWORD: root
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, openssl, pdo_mysql, tokenizer, xml, ctype, bcmath, fileinfo, gd, intl, zip, exif, sodium
+          coverage: none
+
+      - name: Dependencias
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Entorno
+        run: |
+          cp .env.example .env
+          php artisan key:generate --no-interaction
+
+      - name: Pruebas de modulos propios
+        run: php artisan test plugins/webkul/peru/tests plugins/webkul/protectores/tests plugins/webkul/chatter/tests --compact
