@@ -50,8 +50,20 @@ Notas: el `.env` nunca viaja por git (el zip de respaldo sí lo incluye; sin él
 | `plugins/webkul/peru/` | **Propio.** SUNAT: empresa y claves cifradas, subida y lectura de comprobantes de compra, registro de compras con IGV separado, control SIRE RVIE/RCE, constancias de venta. |
 | `plugins/webkul/protectores/` | **Propio.** Catálogo (categoría → producto → marca/modelo → SKU), fichas y aprobación, altas desde compras, Mostrador, Stock y conteo, Caja del día, menú diario reducido. |
 | `plugins/webkul/*` (resto) | **Proveedor (AureusERP).** No se desarrolla ahí; solo existen parches puntuales inventariados en [docs/arquitectura.md](docs/arquitectura.md#inventario-de-parches-al-código-del-proveedor). |
-| `instalar.ps1`, `actualizar.bat`, `respaldar.ps1`, `registrar_tareas.ps1`, `iniciar_app.bat`, `iniciar_bd.bat`, `preparar_terminal.bat` | **Propio.** Instalación, actualización, respaldo y operación en Windows sin Docker. |
+| `instalar.ps1`, `actualizar.bat`, `respaldar.ps1`, `registrar_tareas.ps1`, `excluir_defender.ps1`, `iniciar_app.bat`, `iniciar_bd.bat`, `preparar_terminal.bat`, `router.php` | **Propio.** Instalación, actualización, respaldo, operación en Windows sin Docker y servidor local con caché de assets. |
 | `routes/web.php`, `config/session.php`, `phpunit.xml` | Personalizaciones puntuales (rutas privadas de descarga, sesión de 12 h, base de pruebas aislada). |
+
+## Mapa del repositorio
+
+Para ubicar un archivo sin recorrer carpetas: la raíz mezcla documentos, scripts propios y configuración heredada.
+
+| Zona | Qué contiene |
+|---|---|
+| Raíz — documentos | `README-TIENDA.md` (entrada), `GUÍA_DE_INICIO.md`, `docs/`, `README.md`, `CHANGELOG.md`, `AGENTS.md` (instrucciones para agentes de código) |
+| Raíz — scripts propios | `instalar.ps1`, `iniciar_app.bat`, `iniciar_bd.bat`, `actualizar.bat`, `respaldar.ps1`, `registrar_tareas.ps1`, `excluir_defender.ps1`, `preparar_terminal.bat`, `router.php` |
+| Raíz — configuración | `composer.json` + `package.json` (y sus `.lock`), `vite.config.js`, `tailwind.config.js`, `postcss.config.js`, `phpunit.xml`, `pint.json`, `.env.example`, `.env.pgtest`, `docker-compose.yml` (no se usa hoy), `cacert.pem`, `LICENSE`, `CODE_OF_CONDUCT.md` |
+| Código | `app/` (base + PanelProvider propio), `routes/`, `database/`, `resources/`, `plugins/webkul/` (proveedor + nuestros `peru/` y `protectores/`) |
+| No versionado (generado) | `.env`, `php.ini`, `vendor/`, `node_modules/`, `public/build/`, `storage/` (logs, privados, respaldos locales) y `..\mariadb-data\` (datos de MariaDB, carpeta hermana del proyecto) |
 
 ## Scripts principales
 
@@ -63,12 +75,18 @@ Notas: el `.env` nunca viaja por git (el zip de respaldo sí lo incluye; sin él
 | `respaldar.ps1` | Zip fechado con base de datos, `.env` y `storage\app\private` en `..\respaldos` (conserva 30 días). |
 | `registrar_tareas.ps1` | Programa arranque de MariaDB, scheduler, colas y respaldo diario. Requiere PowerShell como administrador. |
 
-## Documentación
+## Ruta de lectura
 
-- [docs/arquitectura.md](docs/arquitectura.md) — evaluación de arquitectura, límites, inventario de parches y backlog.
-- [docs/desarrollo.md](docs/desarrollo.md) — entorno de desarrollo, pruebas, convenciones y flujo de trabajo.
-- [docs/operacion.md](docs/operacion.md) — operación diaria en la laptop, respaldos, tareas y solución de problemas.
-- [GUÍA_DE_INICIO.md](GUÍA_DE_INICIO.md) — guía rápida de uso para el operador de tienda.
+Léelos en este orden; cada uno dice para quién es y cuándo abrirlo.
+
+| # | Documento | Para quién | Cuándo |
+|---|---|---|---|
+| 1 | [README-TIENDA.md](README-TIENDA.md) (este archivo) | Toda persona nueva | Primera lectura: qué es el proyecto, cómo instalarlo y dónde está cada cosa. |
+| 2 | [GUÍA_DE_INICIO.md](GUÍA_DE_INICIO.md) | Operador de tienda | Uso diario en el mostrador: vender, compras, stock, caja y problemas comunes. |
+| 3 | [docs/operacion.md](docs/operacion.md) | Quien administra la laptop | Respaldos, actualización, tareas programadas y solución de problemas. |
+| 4 | [docs/desarrollo.md](docs/desarrollo.md) | Desarrolladores | Entorno, pruebas, convenciones de código y flujo de trabajo con git. |
+| 5 | [docs/arquitectura.md](docs/arquitectura.md) | Desarrolladores / evaluadores | Diseño, límites, parches al proveedor y backlog de mejoras. |
+| 6 | [README.md](README.md) | Consulta | Documentación original de AureusERP (proveedor); no describe nuestras adaptaciones. |
 
 ## Desarrollo (resumen)
 

@@ -1,5 +1,7 @@
 # Desarrollo
 
+> **Para quién:** quien va a programar en el proyecto. **Cuándo:** al preparar tu entorno o antes de cualquier cambio de código. **Siguiente paso:** [arquitectura.md](arquitectura.md) para entender el diseño antes de refactorizar.
+
 ## Entorno
 
 - Windows, PHP 8.3 (WinGet), MariaDB 13.1 local con datadir propio (`..\mariadb-data`), sin Docker/WSL.

@@ -1,5 +1,7 @@
 # Arquitectura — evaluación y decisiones
 
+> **Para quién:** quien evalúa el sistema o va a mejorarlo. **Cuándo:** después de [desarrollo.md](desarrollo.md). **Siguiente paso si algo falla en producción:** [operacion.md](operacion.md).
+
 Última revisión: diciembre 2026, sobre el commit que agrega `RegistroCompraService`.
 
 ## Veredicto

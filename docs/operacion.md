@@ -1,5 +1,7 @@
 # Operación en la laptop de la tienda
 
+> **Para quién:** quien administra la laptop donde corre la tienda. **Cuándo:** apertura diaria, actualización, respaldo o un problema en producción. **Complemento de uso:** [GUÍA_DE_INICIO.md](../GUÍA_DE_INICIO.md) (flujo del operador en el mostrador).
+
 ## Apertura diaria
 
 1. Doble clic a `iniciar_app.bat` (levanta MariaDB si está apagada y compila assets solo si faltan).
