@@ -182,7 +182,7 @@ foreach ($ext in @('openssl', 'curl', 'mbstring', 'gd', 'intl', 'pdo_mysql', 'zi
     }
 }
 if (Test-Path (Join-Path $extDir 'php_opcache.dll')) {
-    $lineasIni += 'zend_extension=opcache', 'opcache.enable=1', 'opcache.memory_consumption=128', 'opcache.validate_timestamps=1'
+    $lineasIni += 'zend_extension=opcache', 'opcache.enable=1', 'opcache.memory_consumption=256', 'opcache.max_accelerated_files=20000', 'opcache.validate_timestamps=1', 'realpath_cache_size=8192K'
 }
 $cacert = Join-Path $PSScriptRoot 'cacert.pem'
 if (-not (Test-Path $cacert)) {

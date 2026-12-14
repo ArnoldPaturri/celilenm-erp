@@ -66,7 +66,7 @@ SESSION_LIFETIME=720
 |---|---|---|
 | `502 Bad Gateway` / “no se conecta” | Servidor apagado (ventana cerrada) | Abrir `iniciar_app.bat` y dejar su ventana abierta. |
 | Página en blanco tras navegar | Assets sin compilar en instalación nueva | `.\preparar_terminal.bat` (o reabrir `iniciar_app.bat`, que lo hace si falta el manifiesto). |
-| Todo muy lento | `php -S` es mono-hilo y Defender escanea cada request | Agregar exclusiones en Seguridad de Windows → Protección contra virus y amenazas → Exclusiones: la carpeta del proyecto y la carpeta de PHP. Reiniciar el servidor. |
+| Todo muy lento | `php -S` es mono-hilo y Defender escanea cada request | Una sola vez, PowerShell como administrador: `.\excluir_defender.ps1` (excluye proyecto, PHP y MariaDB). Reiniciar el servidor. |
 | Rectángulo blanco/modal vacío | Modal a medio renderizar (frecuente al caer el servidor) | `Escape` y luego `F5`. Si persiste con datos en pantalla, enviar captura + qué se presionó antes. |
 | “403 Forbidden” en páginas de Perú | Usuario sin rol administrador | Las superficies SUNAT son solo rol `Admin`/`super_admin`. El resto del panel funciona con cualquier usuario autenticado. |
 | Piden credenciales raras tras actualizar `.env` | `SESSION_ENCRYPT=true` invalida sesiones previas | Normal: volver a iniciar sesión una sola vez. |

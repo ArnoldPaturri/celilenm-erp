@@ -39,10 +39,13 @@ if errorlevel 1 (
     )
 )
 if not exist "public\build\manifest.json" call preparar_terminal.bat silencioso
+"%ERP_PHP%" artisan config:cache >nul 2>&1
+"%ERP_PHP%" artisan route:cache >nul 2>&1
+"%ERP_PHP%" artisan event:cache >nul 2>&1
 echo Mostrador: %APP_URL%/admin/mostrador
 echo Manten esta ventana abierta mientras uses la tienda.
 cd public
-"%ERP_PHP%" -d memory_limit=512M -S 127.0.0.1:8000 "..\vendor\laravel\framework\src\Illuminate\Foundation\resources\server.php"
+"%ERP_PHP%" -d memory_limit=512M -d opcache.memory_consumption=256 -d opcache.max_accelerated_files=20000 -d realpath_cache_size=8192K -S 127.0.0.1:8000 "%~dp0router.php"
 if errorlevel 1 goto :error
 exit /b 0
 
