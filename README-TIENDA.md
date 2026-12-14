@@ -13,6 +13,36 @@ cd D:\Proyectos\ERP\aureuserp   # o la carpeta del proyecto en la laptop
 
 Luego abre <http://127.0.0.1:8000/admin/mostrador> (siempre `127.0.0.1`, nunca `localhost`). En la PC de desarrollo el ingreso es `admin@tienda.local`; en la laptop se usa la clave del respaldo o la definida al instalar.
 
+## Instalación en una PC nueva (paso a paso)
+
+Requisitos: Windows 10/11 de 64 bits e internet la primera vez (el instalador descarga PHP 8.3, MariaDB 13.1, Composer y Node.js LTS con winget si faltan).
+
+1. Clona el repo (Git se instala en el paso 3 si falta; si no tienes Git, descarga el ZIP desde GitHub y descomprímelo):
+
+   ```powershell
+   git clone https://github.com/ArnoldPaturri/celilenm-erp.git aureuserp
+   cd aureuserp
+   ```
+
+2. **Opcional — restaurar un respaldo existente:** copia el zip `celilenm_*.zip` (generado por `respaldar.ps1`) a `.\respaldo\` o a `..\respaldos\`. Sin respaldo, el paso siguiente hace una instalación limpia.
+3. Instala todo con un solo comando:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\instalar.ps1
+   ```
+
+   Instala dependencias, crea el `.env`, prepara MariaDB y la base, activa los plugins (Productos, Cuentas, Inventario, Punto de venta, Perú, Protectores) y compila los assets del POS. Solo en instalación limpia pide la clave del administrador (mínimo 8 caracteres). Al terminar debe decir **«Instalación lista y verificada»**.
+4. **Opcional, una sola vez** (PowerShell como administrador): `.\registrar_tareas.ps1` (arranque automático, scheduler, colas y respaldo diario) y `.\excluir_defender.ps1` (acelera mucho en Windows).
+5. Inicia la tienda y no cierres su ventana:
+
+   ```powershell
+   .\iniciar_app.bat
+   ```
+
+   Abre <http://127.0.0.1:8000/admin/mostrador>. Ingreso: `admin@tienda.local` con la clave definida en el paso 3 (instalación limpia) o la clave del respaldo (restauración).
+
+Notas: el `.env` nunca viaja por git (el zip de respaldo sí lo incluye; sin él, las claves SUNAT cifradas se deberán volver a pegar en **Empresa (SUNAT)**). Detalle y solución de problemas: [GUÍA_DE_INICIO.md](GUÍA_DE_INICIO.md) §0 y [docs/operacion.md](docs/operacion.md).
+
 ## Qué es nuestro y qué es del proveedor
 
 | Zona | Contenido |
