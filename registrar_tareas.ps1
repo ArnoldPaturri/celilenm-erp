@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-Location -Path $PSScriptRoot
 
-$tareas = @('CELILENM-BaseDatos', 'CELILENM-Programador', 'CELILENM-Respaldo')
+$tareas = @('CELILENM-BaseDatos', 'CELILENM-Programador', 'CELILENM-Colas', 'CELILENM-Respaldo')
 
 if ($Quitar) {
     foreach ($nombre in $tareas) {
@@ -41,6 +41,14 @@ $disparadorProgramador = New-ScheduledTaskTrigger -Once -At (Get-Date).Date `
     -RepetitionInterval (New-TimeSpan -Minutes 1) -RepetitionDuration (New-TimeSpan -Days 3650)
 Register-ScheduledTask -TaskName 'CELILENM-Programador' -Action $accionProgramador `
     -Trigger $disparadorProgramador -Settings $configuracion -Force | Out-Null
+
+$comandoColas = "`$env:PHPRC='$raiz'; & '$php' artisan queue:work --stop-when-empty --max-time=55 --tries=3 --no-interaction"
+$accionColas = New-ScheduledTaskAction -Execute 'powershell.exe' `
+    -Argument "-NoProfile -WindowStyle Hidden -Command `"$comandoColas`"" -WorkingDirectory $raiz
+$disparadorColas = New-ScheduledTaskTrigger -Once -At (Get-Date).Date `
+    -RepetitionInterval (New-TimeSpan -Minutes 1) -RepetitionDuration (New-TimeSpan -Days 3650)
+Register-ScheduledTask -TaskName 'CELILENM-Colas' -Action $accionColas `
+    -Trigger $disparadorColas -Settings $configuracion -Force | Out-Null
 
 $comandoRespaldo = "& '$raiz\respaldar.ps1'"
 $accionRespaldo = New-ScheduledTaskAction -Execute 'powershell.exe' `
