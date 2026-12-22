@@ -23,9 +23,8 @@ use Webkul\Account\Models\MoveLine;
 use Webkul\Account\Models\Partner;
 use Webkul\Accounting\Filament\Clusters\Vendors\Resources\BillResource;
 use Webkul\Peru\Filament\Clusters\Peru;
-use Webkul\Peru\Models\CompanyProfile;
-use Webkul\Peru\Support\AccesoAdministrador;
 use Webkul\Support\Models\Company;
+use Webkul\Support\Support\AccesoAdministrador;
 
 class QuickPurchase extends Page implements HasForms
 {
@@ -114,7 +113,7 @@ class QuickPurchase extends Page implements HasForms
                             ->disk('local')
                             ->directory('peru/comprobantes/compras')
                             ->preserveFilenames()
-                            ->acceptedFileTypes(['image/*', 'application/pdf', 'text/xml', 'application/xml', '.xml'])
+                            ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf', 'text/xml', 'application/xml', '.xml'])
                             ->helperText('Recomendado. Se adjunta al comprobante al guardar.'),
                     ])->columns(2),
             ]);
@@ -134,14 +133,33 @@ class QuickPurchase extends Page implements HasForms
     {
         $data = $this->form->getState();
 
-        $companyId = Auth::user()?->default_company_id ?: Company::query()->value('id');
-        $journal = Journal::query()->where('company_id', $companyId)->where('type', 'purchase')->first()
-            ?? Journal::query()->where('type', 'purchase')->first();
-        $expenseAccount = Account::query()->where('id', $journal?->default_account_id)->first()
-            ?? Account::query()->where('account_type', 'expense')->orderBy('code')->first();
+        $companyId = Auth::user()?->default_company_id;
+        $journal = $companyId
+            ? Journal::query()->where('company_id', $companyId)->where('type', 'purchase')->first()
+            : null;
+        $expenseAccount = $companyId
+            ? (Account::query()
+                ->where('id', $journal?->default_account_id)
+                ->where(owned_by_company($companyId))
+                ->first()
+                ?? Account::query()
+                    ->where('account_type', 'expense')
+                    ->where(owned_by_company($companyId))
+                    ->orderBy('code')
+                    ->first())
+            : null;
         $partner = Partner::query()->find($data['partner_id']);
-        $payableAccount = Account::query()->where('id', $partner?->property_account_payable_id)->first()
-            ?? Account::query()->where('account_type', 'liability_payable')->orderBy('code')->first();
+        $payableAccount = $companyId
+            ? (Account::query()
+                ->where('id', $partner?->property_account_payable_id)
+                ->where(owned_by_company($companyId))
+                ->first()
+                ?? Account::query()
+                    ->where('account_type', 'liability_payable')
+                    ->where(owned_by_company($companyId))
+                    ->orderBy('code')
+                    ->first())
+            : null;
 
         if (! $companyId || ! $journal || ! $expenseAccount || ! $payableAccount) {
             Notification::make()->title('Falta configuración contable')->body('No se encontró empresa, diario de compras o cuentas.')->danger()->send();
@@ -152,7 +170,7 @@ class QuickPurchase extends Page implements HasForms
         $amount = round((float) $data['amount_total'], 2);
         $ref = trim((string) $data['ref']);
         $name = trim((string) ($data['description'] ?? '')) ?: 'Compra '.$ref;
-        $currencyId = $journal->currency_id ?: $this->defaultCurrencyId();
+        $currencyId = $journal->currency_id ?: $this->defaultCurrencyId($companyId);
 
         $move = new Move;
         $move->move_type = 'in_invoice';
@@ -254,16 +272,10 @@ class QuickPurchase extends Page implements HasForms
         }
     }
 
-    private function defaultCurrencyId(): ?int
+    private function defaultCurrencyId(int $companyId): ?int
     {
-        $profile = CompanyProfile::query()->where('company_id', Auth::user()?->default_company_id)->first();
-        if ($profile?->company_id) {
-            $company = Company::query()->find($profile->company_id);
-            if ($company?->currency_id) {
-                return (int) $company->currency_id;
-            }
-        }
+        $moneda = Company::query()->whereKey($companyId)->value('currency_id');
 
-        return Company::query()->whereNotNull('currency_id')->value('currency_id');
+        return $moneda ? (int) $moneda : null;
     }
 }

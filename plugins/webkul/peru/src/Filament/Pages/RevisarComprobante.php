@@ -17,6 +17,7 @@ use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Livewire\Attributes\Url;
 use RuntimeException;
@@ -25,13 +26,13 @@ use Webkul\Account\Models\Partner;
 use Webkul\Peru\Filament\Clusters\Peru;
 use Webkul\Peru\Models\ComprobanteCompra;
 use Webkul\Peru\Services\RegistroCompraService;
-use Webkul\Peru\Support\AccesoAdministrador;
 use Webkul\Protectores\Catalogo\Catalogo;
 use Webkul\Protectores\Models\Adicional;
 use Webkul\Protectores\Models\Ficha;
 use Webkul\Protectores\Models\Material;
 use Webkul\Protectores\Models\ModeloEquipo;
 use Webkul\Protectores\Services\FichaService;
+use Webkul\Support\Support\AccesoAdministrador;
 
 class RevisarComprobante extends Page implements HasForms
 {
@@ -508,7 +509,7 @@ class RevisarComprobante extends Page implements HasForms
             ->success()
             ->send();
 
-        $siguiente = ComprobanteCompra::query()
+        $siguiente = $this->consultaComprobantes()
             ->whereIn('status', [ComprobanteCompra::LEIDO, ComprobanteCompra::MANUAL])
             ->orderBy('id')
             ->first();
@@ -523,7 +524,7 @@ class RevisarComprobante extends Page implements HasForms
      */
     public function pendientes(): array
     {
-        return ComprobanteCompra::query()
+        return $this->consultaComprobantes()
             ->whereIn('status', [ComprobanteCompra::LEIDO, ComprobanteCompra::MANUAL])
             ->latest()
             ->get()
@@ -633,12 +634,20 @@ class RevisarComprobante extends Page implements HasForms
     public function comprobanteActual(): ?ComprobanteCompra
     {
         return $this->comprobanteId
-            ? ComprobanteCompra::query()->find($this->comprobanteId)
+            ? $this->consultaComprobantes()->find($this->comprobanteId)
             : null;
     }
 
     private function comprobante(): ComprobanteCompra
     {
-        return ComprobanteCompra::query()->findOrFail($this->comprobanteId);
+        return $this->consultaComprobantes()->findOrFail($this->comprobanteId);
+    }
+
+    /**
+     * Solo comprobantes de la empresa del usuario: un id ajeno no debe abrirse.
+     */
+    private function consultaComprobantes(): Builder
+    {
+        return ComprobanteCompra::query()->where('company_id', Auth::user()?->default_company_id ?? 0);
     }
 }

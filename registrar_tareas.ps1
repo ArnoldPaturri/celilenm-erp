@@ -31,8 +31,9 @@ $configuracion = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInsta
 
 try {
 $accionBase = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/d /c iniciar_bd.bat silencioso' -WorkingDirectory $raiz
+$configuracionBase = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero)
 Register-ScheduledTask -TaskName 'CELILENM-BaseDatos' -Action $accionBase `
-    -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Settings $configuracion -Force | Out-Null
+    -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Settings $configuracionBase -Force | Out-Null
 
 $comandoProgramador = "`$env:PHPRC='$raiz'; & '$php' artisan schedule:run --no-interaction"
 $accionProgramador = New-ScheduledTaskAction -Execute 'powershell.exe' `

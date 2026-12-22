@@ -13,6 +13,7 @@ use Webkul\PointOfSale\Facades\PointOfSale;
 use Webkul\PointOfSale\Filament\Admin\Pages\Registers;
 use Webkul\PointOfSale\Models\Session;
 use Webkul\Protectores\Filament\Clusters\Protectores;
+use Webkul\Support\Support\AccesoAdministrador;
 
 class CajaDelDia extends Page
 {
@@ -27,6 +28,11 @@ class CajaDelDia extends Page
     protected static ?int $navigationSort = 82;
 
     protected string $view = 'protectores::caja-del-dia';
+
+    public static function canAccess(): bool
+    {
+        return AccesoAdministrador::permitido();
+    }
 
     protected function getHeaderActions(): array
     {
@@ -55,6 +61,8 @@ class CajaDelDia extends Page
                         ->rows(2),
                 ])
                 ->action(function (array $data): void {
+                    abort_unless(AccesoAdministrador::permitido(), 403);
+
                     $sesion = $this->sesion();
 
                     if (! $sesion) {

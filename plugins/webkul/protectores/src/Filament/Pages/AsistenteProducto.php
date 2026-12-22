@@ -24,6 +24,7 @@ use Webkul\Protectores\Models\Material;
 use Webkul\Protectores\Models\ModeloEquipo;
 use Webkul\Protectores\Services\DuplicadosService;
 use Webkul\Protectores\Services\FichaService;
+use Webkul\Support\Support\AccesoAdministrador;
 
 class AsistenteProducto extends Page implements HasForms
 {
@@ -38,6 +39,11 @@ class AsistenteProducto extends Page implements HasForms
     protected static ?int $navigationSort = 30;
 
     protected string $view = 'protectores::asistente-producto';
+
+    public static function canAccess(): bool
+    {
+        return AccesoAdministrador::permitido();
+    }
 
     /** @var array<string, mixed> */
     public ?array $data = [];
@@ -314,6 +320,7 @@ class AsistenteProducto extends Page implements HasForms
 
     public function guardarBorrador(): void
     {
+        abort_unless(AccesoAdministrador::permitido(), 403);
         $datos = $this->form->getState();
 
         try {
@@ -336,6 +343,8 @@ class AsistenteProducto extends Page implements HasForms
 
     public function aprobar(int $fichaId): void
     {
+        abort_unless(AccesoAdministrador::permitido(), 403);
+
         $ficha = Ficha::query()->findOrFail($fichaId);
 
         try {
@@ -354,6 +363,8 @@ class AsistenteProducto extends Page implements HasForms
      */
     public function unirCon(int $fichaId, int $productoId): void
     {
+        abort_unless(AccesoAdministrador::permitido(), 403);
+
         $borrador = Ficha::query()->findOrFail($fichaId);
         $destino = Product::query()->findOrFail($productoId);
 

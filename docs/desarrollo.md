@@ -29,7 +29,7 @@ vendor\bin\pint --dirty --format agent
 - UI siempre en español (es_PE). Los textos del proveedor quedan en inglés por diseño de alcance.
 - Catálogo en mayúsculas y sin tildes vía `TextoCatalogo::normalizar` (evita duplicados por casing).
 - Archivos de comprobantes/constancias: disco `local` (privado) + ruta autenticada. Nunca `public` para documentos con datos de terceros.
-- Superficies SUNAT (páginas de Perú, perfil de empresa, descarga de comprobantes de compra): `AccesoAdministrador::permitido()` (rol `Admin` o `super_admin` de Shield).
+- Superficies administrativas (páginas de Perú, perfil de empresa, descarga de comprobantes, alta de productos, stock/conteo y cierre de caja): `AccesoAdministrador::permitido()` (en `plugins/webkul/support`, rol `Admin` o `super_admin` de Shield). Además cada acción sensible revalida el permiso.
 - Servicios antes que páginas: la lógica de negocio va en `Services/` y la página Filament solo arma el formulario y delega. Patrón a seguir: `RegistroCompraService` + envoltura fina en la página.
 - Migraciones que asumen tablas de otros módulos: guarda con `Schema::hasTable` (ver `2026_12_13_000001_configurar_empresa_e_igv`).
 

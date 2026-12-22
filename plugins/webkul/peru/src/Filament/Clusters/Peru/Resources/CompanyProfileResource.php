@@ -14,7 +14,7 @@ use Webkul\Peru\Filament\Clusters\Peru\Resources\CompanyProfileResource\Pages\Li
 use Webkul\Peru\Filament\Clusters\Peru\Resources\CompanyProfileResource\Schemas\CompanyProfileForm;
 use Webkul\Peru\Filament\Clusters\Peru\Resources\CompanyProfileResource\Tables\CompanyProfilesTable;
 use Webkul\Peru\Models\CompanyProfile;
-use Webkul\Peru\Support\AccesoAdministrador;
+use Webkul\Support\Support\AccesoAdministrador;
 
 class CompanyProfileResource extends Resource
 {

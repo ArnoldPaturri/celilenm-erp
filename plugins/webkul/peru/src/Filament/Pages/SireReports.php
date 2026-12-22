@@ -17,7 +17,7 @@ use Webkul\Account\Models\Partner;
 use Webkul\Peru\Filament\Clusters\Peru;
 use Webkul\Peru\Models\CompanyProfile;
 use Webkul\Peru\Services\SireService;
-use Webkul\Peru\Support\AccesoAdministrador;
+use Webkul\Support\Support\AccesoAdministrador;
 
 class SireReports extends Page implements HasForms
 {

@@ -35,7 +35,7 @@ it('pide iniciar sesion para ver un comprobante de compra', function (): void {
     $usuario = User::query()->findOrFail(1);
     $comprobante = comprobanteDeCompra((int) $usuario->default_company_id, 'peru/comprobantes/compras/test-sesion.png');
 
-    $this->get(route('peru.comprobantes.ver', $comprobante))->assertRedirect();
+    $this->get(route('peru.comprobantes.ver', $comprobante))->assertRedirectContains('login');
 });
 
 it('entrega el comprobante a un usuario de la misma empresa', function (): void {
@@ -56,4 +56,24 @@ it('responde 404 si el archivo ya no existe', function (): void {
     $this->actingAs($usuario)
         ->get(route('peru.comprobantes.ver', $comprobante))
         ->assertNotFound();
+});
+
+it('niega el comprobante a un usuario sin empresa asignada', function (): void {
+    $admin = User::query()->findOrFail(1);
+    $sinEmpresa = User::withoutEvents(fn (): User => User::factory()->create(['default_company_id' => null]));
+    $comprobante = comprobanteDeCompra((int) $admin->default_company_id, 'peru/comprobantes/compras/test-sin-empresa.png');
+
+    $this->actingAs($sinEmpresa)
+        ->get(route('peru.comprobantes.ver', $comprobante))
+        ->assertForbidden();
+});
+
+it('niega el comprobante a un usuario sin rol de administrador', function (): void {
+    $admin = User::query()->findOrFail(1);
+    $sinRol = User::withoutEvents(fn (): User => User::factory()->create(['default_company_id' => $admin->default_company_id]));
+    $comprobante = comprobanteDeCompra((int) $admin->default_company_id, 'peru/comprobantes/compras/test-sin-rol.png');
+
+    $this->actingAs($sinRol)
+        ->get(route('peru.comprobantes.ver', $comprobante))
+        ->assertForbidden();
 });

@@ -473,7 +473,7 @@ class SireService
             $move = $moves->first(function ($move) use ($numero, $numeroSinCeros): bool {
                 $haystack = strtoupper(($move->name ?? '').' '.($move->reference ?? ''));
 
-                return str_contains($haystack, strtoupper($numero)) || str_contains($haystack, strtoupper($numeroSinCeros));
+                return $this->contieneNumero($haystack, $numero) || $this->contieneNumero($haystack, $numeroSinCeros);
             });
 
             if (! $move) {
@@ -501,7 +501,7 @@ class SireService
         $faltanEnSunat = $moves->filter(function ($move) use ($sunatNumeros): bool {
             $haystack = strtoupper(($move->name ?? '').' '.($move->reference ?? ''));
             foreach ($sunatNumeros as $numero) {
-                if (str_contains($haystack, $numero)) {
+                if ($this->contieneNumero($haystack, $numero)) {
                     return false;
                 }
             }
@@ -556,7 +556,7 @@ class SireService
             $move = $moves->first(function ($move) use ($numero): bool {
                 $haystack = strtoupper(($move->name ?? '').' '.($move->reference ?? ''));
 
-                return str_contains($haystack, strtoupper($numero));
+                return $this->contieneNumero($haystack, $numero);
             });
 
             if (! $move) {
@@ -584,7 +584,7 @@ class SireService
         $faltanEnSunat = $moves->filter(function ($move) use ($sunatNumeros): bool {
             $haystack = strtoupper(($move->name ?? '').' '.($move->reference ?? ''));
             foreach ($sunatNumeros as $numero) {
-                if (str_contains($haystack, $numero)) {
+                if ($this->contieneNumero($haystack, $numero)) {
                     return false;
                 }
             }
@@ -728,5 +728,13 @@ class SireService
     private function tokenUrl(CompanyProfile $profile): string
     {
         return 'https://api-seguridad.sunat.gob.pe/v1/clientessol/'.$profile->sire_client_id.'/oauth2/token/';
+    }
+
+    /**
+     * Coincide el numero completo: F001-1 no debe encontrar F001-12.
+     */
+    private function contieneNumero(string $texto, string $numero): bool
+    {
+        return (bool) preg_match('/(?<![A-Z0-9])'.preg_quote(strtoupper($numero), '/').'(?![0-9])/', strtoupper($texto));
     }
 }

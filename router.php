@@ -14,7 +14,19 @@ $uri = urldecode(
 if ($uri !== '/' && file_exists($publicPath.$uri)) {
     if (str_starts_with($uri, '/build/')) {
         // Se sirve aqui mismo: con `return false` el servidor interno
-        // descarta las cabeceras definidas por el router.
+        // descarta las cabeceras definidas por el router. La ruta real
+        // debe quedar dentro de public/build (bloquea `..` y enlaces).
+        $carpetaBuild = realpath($publicPath.'/build');
+        $archivoReal = realpath($publicPath.$uri);
+
+        if ($carpetaBuild === false || $archivoReal === false
+            || ! str_starts_with($archivoReal, $carpetaBuild.DIRECTORY_SEPARATOR)
+            || ! is_file($archivoReal)) {
+            http_response_code(404);
+
+            return true;
+        }
+
         header('Cache-Control: public, max-age=31536000, immutable');
 
         $tipos = [
@@ -30,8 +42,8 @@ if ($uri !== '/' && file_exists($publicPath.$uri)) {
         ];
         $extension = strtolower(pathinfo($uri, PATHINFO_EXTENSION));
         header('Content-Type: '.($tipos[$extension] ?? (mime_content_type($publicPath.$uri) ?: 'application/octet-stream')));
-        header('Content-Length: '.filesize($publicPath.$uri));
-        readfile($publicPath.$uri);
+        header('Content-Length: '.filesize($archivoReal));
+        readfile($archivoReal);
 
         return true;
     }

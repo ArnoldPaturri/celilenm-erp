@@ -106,7 +106,7 @@ class PeruServiceProvider extends PackageServiceProvider
                             ->disk('local')
                             ->directory('peru/comprobantes/ventas')
                             ->preserveFilenames()
-                            ->acceptedFileTypes(['image/*', 'application/pdf', 'text/xml', 'application/xml', '.xml'])
+                            ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf', 'text/xml', 'application/xml', '.xml'])
                             ->maxSize(10240)
                             ->required(),
                     ])

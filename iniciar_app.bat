@@ -38,7 +38,13 @@ if errorlevel 1 (
         goto :error
     )
 )
-if not exist "public\build\manifest.json" call preparar_terminal.bat silencioso
+if not exist "public\build\manifest.json" (
+    call preparar_terminal.bat silencioso
+    if errorlevel 1 (
+        echo No se pudo preparar el punto de venta. Revisa el mensaje anterior.
+        goto :error
+    )
+)
 "%ERP_PHP%" artisan config:cache >nul 2>&1
 "%ERP_PHP%" artisan route:cache >nul 2>&1
 "%ERP_PHP%" artisan event:cache >nul 2>&1

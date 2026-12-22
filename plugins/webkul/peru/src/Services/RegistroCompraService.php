@@ -5,6 +5,7 @@ namespace Webkul\Peru\Services;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Webkul\Account\Models\Account;
 use Webkul\Account\Models\Journal;
@@ -34,19 +35,37 @@ class RegistroCompraService
             throw new RuntimeException('El comprobante no tiene líneas.');
         }
 
-        $companyId = Auth::user()?->default_company_id ?: Company::query()->value('id');
+        $companyId = $comprobante->company_id ?: Auth::user()?->default_company_id;
+        if (! $companyId) {
+            throw new RuntimeException('El comprobante no tiene empresa asignada.');
+        }
+
         $journal = Journal::query()->where('company_id', $companyId)->where('type', 'purchase')->first();
-        $cuentaGasto = Account::query()->where('id', $journal?->default_account_id)->first()
-            ?? Account::query()->where('account_type', 'expense')->orderBy('code')->first();
+        $cuentaGasto = Account::query()
+            ->where('id', $journal?->default_account_id)
+            ->where(owned_by_company($companyId))
+            ->first()
+            ?? Account::query()
+                ->where('account_type', 'expense')
+                ->where(owned_by_company($companyId))
+                ->orderBy('code')
+                ->first();
         $partner = Partner::query()->findOrFail($datos['partner_id']);
-        $cuentaPorPagar = Account::query()->where('id', $partner->property_account_payable_id)->first()
-            ?? Account::query()->where('account_type', 'liability_payable')->orderBy('code')->first();
+        $cuentaPorPagar = Account::query()
+            ->where('id', $partner->property_account_payable_id)
+            ->where(owned_by_company($companyId))
+            ->first()
+            ?? Account::query()
+                ->where('account_type', 'liability_payable')
+                ->where(owned_by_company($companyId))
+                ->orderBy('code')
+                ->first();
 
         if (! $journal || ! $cuentaGasto || ! $cuentaPorPagar) {
             throw new RuntimeException('Falta configuración contable (diario de compras o cuentas).');
         }
 
-        $moneda = $journal->currency_id ?: Company::query()->whereNotNull('currency_id')->value('currency_id');
+        $moneda = $journal->currency_id ?: Company::query()->whereKey($companyId)->value('currency_id');
         $referencia = self::normalizarReferencia($datos['ref'] ?? null);
         $ingresaStock = (bool) ($datos['ingresa_stock'] ?? true);
         $distribucion = $this->distribuirImpuesto($lineas, $datos['subtotal'] ?? null, $datos['igv'] ?? null);
@@ -54,18 +73,27 @@ class RegistroCompraService
             ? $this->impuestoCompra($companyId)
             : [null, null];
 
-        $yaRegistrada = Move::query()
-            ->where('partner_id', $partner->id)
-            ->where('reference', $referencia)
-            ->whereIn('move_type', ['in_invoice', 'in_refund'])
-            ->where('amount_total', $distribucion['total'])
-            ->exists();
-
-        if ($yaRegistrada) {
-            throw new RuntimeException("Esta compra ({$referencia}) ya está registrada para este proveedor por el mismo total. Revisa antes de duplicarla.");
-        }
-
         return DB::transaction(function () use ($comprobante, $datos, $distribucion, $referencia, $ingresaStock, $impuesto, $cuentaIgv, $companyId, $journal, $cuentaGasto, $cuentaPorPagar, $partner, $moneda): Move {
+            $bloqueado = ComprobanteCompra::query()->whereKey($comprobante->id)->lockForUpdate()->firstOrFail();
+
+            if ($bloqueado->status === ComprobanteCompra::CONFIRMADO) {
+                throw new RuntimeException("Este comprobante ya fue registrado en la compra #{$bloqueado->move_id}. No lo confirmes otra vez.");
+            }
+
+            Partner::query()->whereKey($partner->id)->lockForUpdate()->first();
+
+            $yaRegistrada = Move::query()
+                ->where('company_id', $companyId)
+                ->where('partner_id', $partner->id)
+                ->where('reference', $referencia)
+                ->whereIn('move_type', ['in_invoice', 'in_refund'])
+                ->where('amount_total', $distribucion['total'])
+                ->exists();
+
+            if ($yaRegistrada) {
+                throw new RuntimeException("Esta compra ({$referencia}) ya está registrada para este proveedor por el mismo total. Revisa antes de duplicarla.");
+            }
+
             $move = new Move;
             $move->move_type = 'in_invoice';
             $move->state = 'draft';
@@ -176,9 +204,9 @@ class RegistroCompraService
                 ])->all());
             }
 
-            $this->adjuntar($move, $comprobante);
+            $this->adjuntar($move, $bloqueado);
 
-            $comprobante->update([
+            $bloqueado->update([
                 'status'        => ComprobanteCompra::CONFIRMADO,
                 'ingresa_stock' => $ingresaStock,
                 'move_id'       => $move->id,
@@ -277,15 +305,21 @@ class RegistroCompraService
             ?? Tax::query()
                 ->where('company_id', $companyId)
                 ->where('amount', 18)
-                ->first()
-            ?? Tax::query()->where('name', 'IGV 18% (Compra)')->first();
+                ->first();
 
         $cuenta = $tax?->invoiceRepartitionLines()
             ->where('repartition_type', 'tax')
             ->with('account')
             ->first()?->account
-            ?? Account::query()->where('code', '2105')->first()
-            ?? Account::query()->where('name', 'like', '%IGV%')->orderBy('code')->first();
+            ?? Account::query()
+                ->where('code', '2105')
+                ->where(owned_by_company($companyId))
+                ->first()
+            ?? Account::query()
+                ->where('name', 'like', '%IGV%')
+                ->where(owned_by_company($companyId))
+                ->orderBy('code')
+                ->first();
 
         if (! $tax || ! $cuenta) {
             throw new RuntimeException('Falta configurar el impuesto IGV de compra o su cuenta contable.');
@@ -301,12 +335,16 @@ class RegistroCompraService
             return;
         }
 
+        // Copia propia: si se borra el adjunto de la factura no debe perderse el comprobante original.
+        $rutaAdjunto = 'peru/adjuntos/compras/'.Str::uuid().'-'.basename($comprobante->file_path);
+        $disco->copy($comprobante->file_path, $rutaAdjunto);
+
         $move->attachments()->create([
             'company_id'         => $move->company_id,
             'creator_id'         => Auth::id(),
-            'file_size'          => $disco->size($comprobante->file_path),
+            'file_size'          => $disco->size($rutaAdjunto),
             'name'               => $comprobante->original_name,
-            'file_path'          => $comprobante->file_path,
+            'file_path'          => $rutaAdjunto,
             'original_file_name' => $comprobante->original_name,
             'mime_type'          => $comprobante->mime_type ?: 'application/octet-stream',
         ]);

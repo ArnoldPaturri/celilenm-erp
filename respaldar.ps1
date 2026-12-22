@@ -20,7 +20,7 @@ if (-not $cliente) {
     throw 'No se encontro mariadb-dump.exe. Instala MariaDB 13.1 o ajusta la ruta en respaldar.ps1.'
 }
 
-$sello = Get-Date -Format 'yyyyMMdd_HHmm'
+$sello = Get-Date -Format 'yyyyMMdd_HHmmss'
 New-Item -ItemType Directory -Force -Path $Destino | Out-Null
 $zip = Join-Path $Destino "celilenm_$sello.zip"
 $preparacion = Join-Path $env:TEMP "celilenm_respaldo_$sello"
@@ -41,6 +41,7 @@ if ($LASTEXITCODE -ne 0) {
 Copy-Item '.env' (Join-Path $preparacion '.env')
 $privado = Join-Path $PSScriptRoot 'storage\app\private'
 if (Test-Path $privado) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $preparacion 'storage\app') | Out-Null
     Copy-Item $privado (Join-Path $preparacion 'storage\app\private') -Recurse
 }
 

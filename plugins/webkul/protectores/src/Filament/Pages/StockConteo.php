@@ -12,11 +12,14 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Webkul\Inventory\Models\Product;
 use Webkul\Inventory\Models\ProductQuantity;
 use Webkul\Inventory\Models\Warehouse;
 use Webkul\Protectores\Filament\Clusters\Protectores;
 use Webkul\Protectores\Models\Ficha;
+use Webkul\Support\Support\AccesoAdministrador;
 
 class StockConteo extends Page implements HasTable
 {
@@ -33,6 +36,11 @@ class StockConteo extends Page implements HasTable
     protected static ?int $navigationSort = 81;
 
     protected string $view = 'protectores::stock-conteo';
+
+    public static function canAccess(): bool
+    {
+        return AccesoAdministrador::permitido();
+    }
 
     public function table(Table $table): Table
     {
@@ -94,57 +102,73 @@ class StockConteo extends Page implements HasTable
 
     private function contar(Product $producto, float $cantidad): void
     {
+        abort_unless(AccesoAdministrador::permitido(), 403);
+
         $ubicacionId = $this->ubicacionId();
 
-        $registro = ProductQuantity::query()
-            ->where('product_id', $producto->id)
-            ->where('location_id', $ubicacionId)
-            ->whereNull('lot_id')
-            ->whereNull('package_id')
-            ->first();
+        $resultado = DB::transaction(function () use ($producto, $cantidad, $ubicacionId): array {
+            $registro = ProductQuantity::query()
+                ->where('product_id', $producto->id)
+                ->where('location_id', $ubicacionId)
+                ->whereNull('lot_id')
+                ->whereNull('package_id')
+                ->lockForUpdate()
+                ->first();
 
-        $anterior = $registro ? (float) $registro->quantity : 0.0;
-        $diferencia = round($cantidad - $anterior, 4);
+            $anterior = $registro ? (float) $registro->quantity : 0.0;
+            $diferencia = round($cantidad - $anterior, 4);
 
-        if ($registro) {
-            if (abs($diferencia) < 0.0001) {
-                Notification::make()
-                    ->title('Sin cambios')
-                    ->body("{$producto->name}: el sistema ya tenía {$anterior}.")
-                    ->info()
-                    ->send();
-
-                return;
+            if ($registro && abs($diferencia) < 0.0001) {
+                return ['anterior' => $anterior, 'cambio' => false];
             }
 
-            $registro->update([
-                'quantity'                => $cantidad,
-                'inventory_diff_quantity' => $diferencia,
-            ]);
-        } else {
-            ProductQuantity::query()->create([
-                'product_id'              => $producto->id,
-                'location_id'             => $ubicacionId,
-                'company_id'              => $producto->company_id ?: Auth::user()?->default_company_id,
-                'creator_id'              => Auth::id(),
-                'quantity'                => $cantidad,
-                'inventory_diff_quantity' => $cantidad,
-            ]);
+            if ($registro) {
+                $registro->update([
+                    'quantity'                => $cantidad,
+                    'inventory_diff_quantity' => $diferencia,
+                ]);
+            } else {
+                ProductQuantity::query()->create([
+                    'product_id'              => $producto->id,
+                    'location_id'             => $ubicacionId,
+                    'company_id'              => $producto->company_id ?: Auth::user()?->default_company_id,
+                    'creator_id'              => Auth::id(),
+                    'quantity'                => $cantidad,
+                    'inventory_diff_quantity' => $cantidad,
+                ]);
+            }
+
+            return ['anterior' => $anterior, 'cambio' => true, 'diferencia' => $diferencia];
+        });
+
+        if (! $resultado['cambio']) {
+            Notification::make()
+                ->title('Sin cambios')
+                ->body("{$producto->name}: el sistema ya tenía {$resultado['anterior']}.")
+                ->info()
+                ->send();
+
+            return;
         }
 
-        $signo = $diferencia > 0 ? '+' : '';
+        $signo = $resultado['diferencia'] > 0 ? '+' : '';
         Notification::make()
             ->title('Conteo guardado')
-            ->body("{$producto->name}: ahora hay {$cantidad}. Diferencia: {$signo}{$diferencia}.")
+            ->body("{$producto->name}: ahora hay {$cantidad}. Diferencia: {$signo}{$resultado['diferencia']}.")
             ->success()
             ->send();
     }
 
     private function ubicacionId(): int
     {
-        return (int) (Warehouse::query()
+        $ubicacion = (int) Warehouse::query()
             ->where('company_id', Auth::user()?->default_company_id)
-            ->value('lot_stock_location_id')
-            ?: Warehouse::query()->value('lot_stock_location_id'));
+            ->value('lot_stock_location_id');
+
+        if ($ubicacion === 0) {
+            throw new RuntimeException('No hay almacén configurado para la empresa.');
+        }
+
+        return $ubicacion;
     }
 }

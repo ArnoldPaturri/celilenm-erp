@@ -25,8 +25,7 @@ class RecepcionCompraService
      */
     public function registrar(Factura $factura, array $lineas): Operation
     {
-        $almacen = Warehouse::query()->where('company_id', $factura->company_id)->first()
-            ?? Warehouse::query()->first();
+        $almacen = Warehouse::query()->where('company_id', $factura->company_id)->first();
 
         if (! $almacen) {
             throw new RuntimeException('No hay almacén configurado para registrar el stock.');
@@ -37,7 +36,11 @@ class RecepcionCompraService
             ->where('warehouse_id', $almacen->id)
             ->first();
 
-        $origen = Location::query()->where('type', 'supplier')->first();
+        $origen = Location::query()
+            ->where('type', 'supplier')
+            ->where(fn ($query) => $query->where('company_id', $factura->company_id)->orWhereNull('company_id'))
+            ->orderByRaw('company_id IS NULL')
+            ->first();
         $destino = Location::query()
             ->where('warehouse_id', $almacen->id)
             ->where('type', 'internal')

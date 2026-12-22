@@ -5,6 +5,7 @@ namespace Webkul\Protectores\Filament\Pages;
 use BackedEnum;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
+use Illuminate\Support\Facades\Auth;
 use Webkul\Accounting\Filament\Clusters\Customers\Resources\InvoiceResource;
 use Webkul\Inventory\Filament\Clusters\Products\Resources\ProductResource;
 use Webkul\Peru\Filament\Clusters\Peru\Resources\CompanyProfileResource;
@@ -70,8 +71,12 @@ class Mostrador extends Page
             return $links;
         };
 
+        $empresaActual = Auth::user()?->default_company_id ?? 0;
         $pendientes = class_exists(ComprobanteCompra::class)
-            ? ComprobanteCompra::query()->whereIn('status', [ComprobanteCompra::LEIDO, ComprobanteCompra::MANUAL])->count()
+            ? ComprobanteCompra::query()
+                ->where('company_id', $empresaActual)
+                ->whereIn('status', [ComprobanteCompra::LEIDO, ComprobanteCompra::MANUAL])
+                ->count()
             : 0;
 
         return ['operations' => $links($operations), 'catalog' => $links($catalog), 'pendientes' => $pendientes];

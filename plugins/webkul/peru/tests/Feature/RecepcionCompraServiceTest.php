@@ -8,6 +8,7 @@ use Webkul\Inventory\Models\ProductQuantity;
 use Webkul\Peru\Filament\Pages\RevisarComprobante;
 use Webkul\Peru\Models\ComprobanteCompra;
 use Webkul\Peru\Services\RecepcionCompraService;
+use Webkul\Peru\Services\RegistroCompraService;
 use Webkul\Product\Models\Product;
 use Webkul\Protectores\Services\FichaService;
 use Webkul\Security\Models\User;
@@ -208,3 +209,55 @@ it('no registra dos veces la misma compra del mismo proveedor', function (): voi
 
     confirmarCompra('F008-00005536', 103.39, 18.61, false, $productoId, $partner->id);
 })->throws(RuntimeException::class);
+
+it('no duplica la factura ni el stock si se confirma dos veces el mismo comprobante', function (): void {
+    $productoId = crearTintaAprobada();
+    $partner = Partner::query()->create([
+        'name'          => 'TEST PROVEEDOR DOBLE CLIC '.uniqid(),
+        'tax_id'        => '2077777777'.random_int(10, 99),
+        'sub_type'      => 'supplier',
+        'supplier_rank' => 1,
+    ]);
+    $comprobante = ComprobanteCompra::query()->create([
+        'company_id'    => 1,
+        'creator_id'    => 1,
+        'file_path'     => 'peru/comprobantes/test/doble-clic.pdf',
+        'original_name' => 'doble-clic.pdf',
+        'mime_type'     => 'application/pdf',
+        'status'        => ComprobanteCompra::LEIDO,
+        'extraido'      => [],
+    ]);
+    $datos = [
+        'partner_id'    => $partner->id,
+        'ref'           => 'F008-00009991',
+        'invoice_date'  => '2026-11-09',
+        'subtotal'      => 103.39,
+        'igv'           => 18.61,
+        'ingresa_stock' => true,
+        'lineas'        => [[
+            'producto_id'     => $productoId,
+            'cantidad'        => 4,
+            'precio_unitario' => 30.50,
+        ]],
+    ];
+    $servicio = app(RegistroCompraService::class);
+
+    $servicio->registrar($comprobante, $datos);
+
+    expect(fn () => $servicio->registrar($comprobante->fresh(), $datos))
+        ->toThrow(RuntimeException::class, 'ya fue registrado');
+
+    expect(Factura::query()->where('reference', 'F008-9991')->count())->toBe(1)
+        ->and(stockEnExistencias($productoId))->toBe(4.0)
+        ->and($comprobante->fresh()->status)->toBe(ComprobanteCompra::CONFIRMADO);
+});
+
+it('no usa el almacen de otra empresa al ingresar stock', function (): void {
+    $productoId = crearCargadorAprobado(20);
+    $factura = compraDePrueba('TEST-SIN-ALMACEN');
+    $factura->company_id = 99999;
+
+    expect(fn () => app(RecepcionCompraService::class)->registrar($factura, [
+        ['product_id' => $productoId, 'cantidad' => 1, 'precio' => 20],
+    ]))->toThrow(RuntimeException::class, 'No hay almac');
+});

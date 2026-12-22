@@ -262,7 +262,11 @@ $respaldoZip = Get-ChildItem -Path @('respaldo', '..\respaldos') -Filter 'celile
 if ($respaldoZip) {
     Write-Host "Respaldo completo encontrado: $($respaldoZip.FullName)"
     $temp = Join-Path $env:TEMP ('celilenm_restaurar_' + [guid]::NewGuid().ToString('N'))
-    Expand-Archive -Path $respaldoZip.FullName -DestinationPath $temp
+    Expand-Archive -Path $respaldoZip.FullName -DestinationPath $temp -ErrorAction Stop
+    if (-not (Test-Path (Join-Path $temp 'base\erp_tienda.sql'))) {
+        Write-Host 'El respaldo zip no contiene la base (base\erp_tienda.sql). Revisa el archivo.' -ForegroundColor Red
+        exit 1
+    }
     if (-not (Test-Path '.env') -and (Test-Path (Join-Path $temp '.env'))) {
         Copy-Item (Join-Path $temp '.env') '.env'
         Write-Host '.env restaurado desde el respaldo (conserva las claves cifradas).'
@@ -402,7 +406,7 @@ if (-not (Test-Path 'public\build\manifest.json')) {
     }
     Write-Host 'Compilando assets del punto de venta (npm)... puede tardar unos minutos.'
     if (-not (Test-Path 'node_modules\.bin\vite.cmd')) {
-        Ejecutar 'instalar dependencias JavaScript (npm ci)' { npm ci --no-audit --no-fund }
+        Ejecutar 'instalar dependencias JavaScript (npm ci)' { npm.cmd ci --no-audit --no-fund }
     }
     Ejecutar 'compilar assets (vite build)' { & .\node_modules\.bin\vite.cmd build }
 }

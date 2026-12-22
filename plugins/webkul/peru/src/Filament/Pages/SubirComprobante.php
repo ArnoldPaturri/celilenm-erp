@@ -17,7 +17,7 @@ use Webkul\Peru\Filament\Clusters\Peru;
 use Webkul\Peru\Models\CompanyProfile;
 use Webkul\Peru\Models\ComprobanteCompra;
 use Webkul\Peru\Services\ComprobanteLectorService;
-use Webkul\Peru\Support\AccesoAdministrador;
+use Webkul\Support\Support\AccesoAdministrador;
 
 class SubirComprobante extends Page implements HasForms
 {
@@ -65,7 +65,7 @@ class SubirComprobante extends Page implements HasForms
                             ->disk('local')
                             ->directory('peru/comprobantes/compras')
                             ->preserveFilenames()
-                            ->acceptedFileTypes(['image/*', 'application/pdf', 'text/xml', 'application/xml', '.xml'])
+                            ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf', 'text/xml', 'application/xml', '.xml'])
                             ->maxSize(10240)
                             ->helperText('También puedes pegar una imagen con Ctrl+V, sin descargarla.'),
                     ]),
@@ -88,6 +88,8 @@ class SubirComprobante extends Page implements HasForms
      */
     public function agregarPegado(string $dataUrl): void
     {
+        abort_unless(AccesoAdministrador::permitido(), 403);
+
         if (! preg_match('#^data:(image/(?:png|jpeg|webp|gif));base64,#', $dataUrl, $m)) {
             Notification::make()->title('Eso no es una imagen')->body('Pega una captura o imagen válida.')->danger()->send();
 
@@ -118,6 +120,8 @@ class SubirComprobante extends Page implements HasForms
 
     public function quitarPegado(int $indice): void
     {
+        abort_unless(AccesoAdministrador::permitido(), 403);
+
         $ruta = $this->pegados[$indice] ?? null;
         if ($ruta) {
             Storage::disk('local')->delete($ruta);
@@ -127,6 +131,19 @@ class SubirComprobante extends Page implements HasForms
 
     public function subir(): void
     {
+        abort_unless(AccesoAdministrador::permitido(), 403);
+
+        $companyId = Auth::user()?->default_company_id;
+        if (! $companyId) {
+            Notification::make()
+                ->title('Tu usuario no tiene empresa asignada')
+                ->body('Pide al administrador que asigne tu empresa antes de subir comprobantes.')
+                ->danger()
+                ->send();
+
+            return;
+        }
+
         $originales = array_merge((array) ($this->form->getState()['archivos'] ?? []), $this->pegados);
         $clasificacion = $this->clasificarDuplicados($originales);
         $archivos = $clasificacion['nuevas'];
@@ -159,8 +176,7 @@ class SubirComprobante extends Page implements HasForms
 
             return;
         }
-        $profile = CompanyProfile::query()->where('company_id', Auth::user()?->default_company_id)->first()
-            ?? CompanyProfile::query()->first();
+        $profile = CompanyProfile::query()->where('company_id', $companyId)->first();
 
         $lector = app(ComprobanteLectorService::class);
         $leidos = 0;
@@ -168,7 +184,7 @@ class SubirComprobante extends Page implements HasForms
 
         foreach ((array) $archivos as $ruta) {
             $comprobante = ComprobanteCompra::query()->create([
-                'company_id'    => Auth::user()?->default_company_id,
+                'company_id'    => $companyId,
                 'creator_id'    => Auth::id(),
                 'file_path'     => $ruta,
                 'original_name' => basename($ruta),
@@ -254,6 +270,9 @@ class SubirComprobante extends Page implements HasForms
 
     public function vistaPrevia(string $ruta): string
     {
+        abort_unless(AccesoAdministrador::permitido(), 403);
+        abort_unless(in_array($ruta, $this->pegados, true), 403);
+
         $disco = Storage::disk('local');
 
         if (! $disco->exists($ruta)) {

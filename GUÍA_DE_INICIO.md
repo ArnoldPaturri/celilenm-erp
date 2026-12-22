@@ -20,7 +20,7 @@ Este documento te explica cómo poner en marcha el ERP de tu tienda paso a paso.
    - El respaldo completo `celilenm_*.zip` (incluye base, `.env` con la misma `APP_KEY` y archivos privados): conserva las claves cifradas ya guardadas (SOL, SIRE, Gemini). Si generas una `.env` nueva, esas claves se deberán volver a pegar en **Empresa (SUNAT)**.
    - Solo si no tienes el zip: el `.env` original y `respaldo\erp_tienda.sql`.
 
-3. Inicia con `iniciar_bd.bat` o directamente `iniciar_app.bat`.
+3. Inicia con `iniciar_app.bat` (levanta la base de datos automáticamente).
 
 > Decisión de ingeniería: en una sola laptop Windows se usa instalación nativa (`instalar.ps1` + `.bat`), ya probada. Docker queda como fase futura si esto pasa a servidor o a varias computadoras. No ejecutar `php artisan optimize`: hoy falla al compilar vistas del módulo Barcode no usado; no afecta el uso diario.
 
@@ -35,7 +35,7 @@ En esta computadora ya están instalados y configurados:
 | PHP | 8.3.37 (NTS) | `C:\Users\PC\AppData\Local\Microsoft\WinGet\Packages\PHP.PHP.NTS.8.3_...` |
 | Composer | 2.11.3 | Junto a PHP |
 | MariaDB | 13.1.2 | `C:\Program Files\MariaDB 13.1` |
-| Base de datos | `erp_tienda` | Usuario: `erp` / Clave: `erp123` |
+| Base de datos | `erp_tienda` | Usuario `erp`; la clave está en el archivo `.env` (variable `DB_PASSWORD`). |
 
 ---
 
@@ -48,7 +48,7 @@ Abre `iniciar_app.bat` y mantén abierta su ventana. El iniciador conecta con la
 | Campo | Valor |
 |-------|-------|
 | Correo electrónico | `admin@tienda.local` |
-| Contraseña | `Admin1234` en la PC de desarrollo. En la laptop manda la clave del respaldo o la definida al instalar con `instalar.ps1` (ya no hay clave fija). |
+| Contraseña | La clave que definiste al instalar (o la del respaldo si restauraste uno). No hay clave fija. |
 
 ---
 
@@ -77,7 +77,7 @@ El módulo **Perú → Empresas** reúne los datos de la empresa, el ubigeo y el
 ## 6. Solución de problemas comunes
 
 ### "La página no funciona / HTTP ERROR 500"
-- Asegúrate de que `iniciar_bd.bat` esté corriendo (MariaDB en puerto 3306).
+- Asegúrate de que `iniciar_app.bat` esté abierto (su ventana mantiene la tienda activa).
 - Asegúrate de que `iniciar_app.bat` esté corriendo (PHP en puerto 8000).
 - Entra exactamente a `http://127.0.0.1:8000/admin/login` (con `:8000`).
 
@@ -94,14 +94,13 @@ Usa **¿Ha olvidado su contraseña?** si tienes el correo configurado, o pide el
 Si algo no funciona, revisa los logs en:
 
 ```
-D:\Proyectos\ERP\aureuserp\storage\logs\laravel.log
+<carpeta del proyecto>\storage\logs\laravel.log
 ```
 
 O el log del servidor:
 
 ```
-%TEMP%\erp-serve.log
-%TEMP%\erp-serve.err.log
+storage\logs\laravel.log (el registro diario de errores de la tienda)
 ```
 
 ---

@@ -63,7 +63,7 @@ it('pide iniciar sesion para ver un adjunto privado', function (): void {
         'mime_type'          => 'application/pdf',
     ]);
 
-    $this->get(route('chatter.adjuntos.ver', $adjunto))->assertRedirect();
+    $this->get(route('chatter.adjuntos.ver', $adjunto))->assertRedirectContains('login');
 });
 
 it('mantiene la URL publica para adjuntos en el disco publico', function (): void {

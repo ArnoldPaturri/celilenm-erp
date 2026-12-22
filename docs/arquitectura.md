@@ -23,8 +23,11 @@ Protectores (catálogo y operación diaria)
   Páginas Filament                 -> Mostrador, StockConteo, CajaDelDia, catálogo/fichas
   Servicios                        -> FichaService (borrador -> aprobación -> IGV de venta)
   Soporte                          -> TextoCatalogo (mayúsculas sin tildes),
-                                      ModulosOcultos (menú diario reducido),
-                                      AccesoAdministrador está en Perú (rol único Admin)
+                                      ModulosOcultos (menú diario reducido)
+
+Compartido (support)
+  AccesoAdministrador              -> regla única de rol Admin para Perú y Protectores
+  AdjuntoRespuesta                 -> sirve adjuntos privados; solo PNG/JPEG/WebP/GIF/PDF en línea
 
 Plataforma
   AureusERP (proveedor)            -> cuentas, inventario, POS, partners, chatter, seguridad
@@ -52,6 +55,14 @@ Flujo de compra: `SubirComprobante` guarda el archivo en disco privado → `Comp
 | P2 | Textos de UI propios hardcodeados en español (sin archivos `lang`). | Migrar gradualmente a `lang/es` por plugin cuando se toque cada pantalla. |
 | P2 | `ModulosOcultos` escanea clases en cada arranque (memoriza solo en proceso). | Aceptable hoy (~1 boot). Si molesta, cachear con versión explícita atada al commit de plugins. |
 | P3 | Sin CI hasta este cambio: se agrega workflow de pruebas, pendiente su primer run verde en GitHub. | Confirmar el primer run; si falla por entorno, ajustar solo el workflow. |
+| P1 | La confirmación de compras bloquea el comprobante y el proveedor dentro de la transacción: un doble clic ya no duplica factura ni stock (probado). | Mantener el orden de bloqueo (comprobante → proveedor) si se agregan más pasos. |
+| P2 | Registro rápido (`QuickPurchase`) todavía arma su propia factura sin separar IGV ni delegar en `RegistroCompraService`; sus cuentas ya están acotadas a la empresa. | Delegar en `RegistroCompraService` cuando el flujo rápido necesite IGV/stock. |
+| P2 | Deduplicación por referencia confiable dentro de una compra; dos compras simultáneas de distinto comprobante con el mismo proveedor quedan serializadas por el bloqueo del proveedor. | Si hubiera varias cajas, añadir índice único por empresa/proveedor/referencia/total. |
+| P2 | Lectura por IA (`SubirComprobante`) síncrona dentro de la petición, sin cola por archivo. | Encolar cada lectura como job con reintentos. |
+| P2 | Hash de duplicados calculado leyendo los 300 últimos archivos en cada subida. | Guardar el hash en la tabla con índice único por empresa. |
+| P2 | SIRE: esperas `sleep()` de hasta 10 s dentro de la petición, y conciliación RVIE/RCE duplicada. | Mover la descarga a job y unificar la conciliación en un método. |
+| P3 | Pruebas con Reflection sobre métodos privados (`crearCompra`, `aplicarMemoria`, `clasificarDuplicados`). | Probar por los métodos públicos (`registrar`, `procesar`) al refactorizar. |
+| P3 | Pruebas sin cobertura: cierre de caja, stock y conteo, instalación. | Añadir pruebas de caja y conteo; la instalación se valida en clon limpio. |
 
 ## Inventario de parches al código del proveedor
 
