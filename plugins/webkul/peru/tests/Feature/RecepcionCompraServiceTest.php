@@ -261,3 +261,80 @@ it('no usa el almacen de otra empresa al ingresar stock', function (): void {
         ['product_id' => $productoId, 'cantidad' => 1, 'precio' => 20],
     ]))->toThrow(RuntimeException::class, 'No hay almac');
 });
+
+it('registra una linea de compra rapida sin producto separando el igv y sin stock', function (): void {
+    $partner = Partner::query()->create([
+        'name'          => 'TEST PROVEEDOR RAPIDO '.uniqid(),
+        'tax_id'        => '2066666666'.random_int(10, 99),
+        'sub_type'      => 'supplier',
+        'supplier_rank' => 1,
+    ]);
+    $comprobante = ComprobanteCompra::query()->create([
+        'company_id'    => 1,
+        'creator_id'    => 1,
+        'file_path'     => '',
+        'original_name' => '',
+        'mime_type'     => null,
+        'status'        => ComprobanteCompra::MANUAL,
+        'extraido'      => [],
+    ]);
+
+    $factura = app(RegistroCompraService::class)->registrar($comprobante, [
+        'partner_id'    => $partner->id,
+        'ref'           => 'F008-00007771',
+        'invoice_date'  => '2026-11-10',
+        'ingresa_stock' => false,
+        'origen'        => 'Registro rápido',
+        'lineas'        => [[
+            'descripcion'     => 'Compra de protectores',
+            'cantidad'        => 1,
+            'precio_unitario' => 118,
+        ]],
+    ]);
+
+    $gasto = $factura->lines()->get()->firstWhere('display_type', 'product');
+
+    expect((float) $factura->amount_untaxed)->toBe(100.0)
+        ->and((float) $factura->amount_tax)->toBe(18.0)
+        ->and((float) $factura->amount_total)->toBe(118.0)
+        ->and($factura->invoice_origin)->toBe('Registro rápido')
+        ->and($factura->attachments()->count())->toBe(0)
+        ->and($gasto->product_id)->toBeNull()
+        ->and($gasto->name)->toBe('Compra de protectores')
+        ->and((float) $gasto->price_subtotal)->toBe(100.0)
+        ->and($factura->lines()->where('display_type', 'tax')->count())->toBe(1)
+        ->and($comprobante->fresh()->status)->toBe(ComprobanteCompra::CONFIRMADO);
+});
+
+it('no permite ingresar stock con una linea sin producto', function (): void {
+    $partner = Partner::query()->create([
+        'name'          => 'TEST PROVEEDOR SIN PRODUCTO '.uniqid(),
+        'tax_id'        => '2065555555'.random_int(10, 99),
+        'sub_type'      => 'supplier',
+        'supplier_rank' => 1,
+    ]);
+    $comprobante = ComprobanteCompra::query()->create([
+        'company_id'    => 1,
+        'creator_id'    => 1,
+        'file_path'     => '',
+        'original_name' => '',
+        'mime_type'     => null,
+        'status'        => ComprobanteCompra::MANUAL,
+        'extraido'      => [],
+    ]);
+
+    expect(fn () => app(RegistroCompraService::class)->registrar($comprobante, [
+        'partner_id'    => $partner->id,
+        'ref'           => 'F008-00007772',
+        'invoice_date'  => '2026-11-10',
+        'ingresa_stock' => true,
+        'lineas'        => [[
+            'descripcion'     => 'Compra sin producto',
+            'cantidad'        => 1,
+            'precio_unitario' => 118,
+        ]],
+    ]))->toThrow(RuntimeException::class, 'todas las líneas deben tener un producto');
+
+    expect($comprobante->fresh()->status)->toBe(ComprobanteCompra::MANUAL)
+        ->and(Factura::query()->where('reference', 'F008-7772')->count())->toBe(0);
+});

@@ -72,9 +72,26 @@ El punto de venta **Mostrador** (código **MOS**) está configurado en PEN con e
 
 ## 5. Comprobantes electrónicos
 
-El módulo **Perú → Empresas** reúne los datos de la empresa, el ubigeo y el certificado. La firma, envío y recepción de la CDR aún requieren implementar y probar el circuito de emisión previsto en el SDD.
+El módulo **Perú → Empresa (SUNAT)** reúne los datos de la empresa, el ubigeo y el certificado. En esta fase el comprobante se emite manualmente en el portal SUNAT y el ERP registra y concilia (SIRE). La emisión automática (firma, envío y recepción de la CDR) es la fase 2 prevista en el SDD y todavía no está implementada.
 
-## 6. Solución de problemas comunes
+## 6. Glosario
+
+| Término | Significado |
+|---|---|
+| RUC | Registro Único de Contribuyentes: número de identificación tributaria de la empresa. |
+| SUNAT | Administración tributaria del Perú. |
+| RER | Régimen Especial de Renta, régimen tributario de la tienda. |
+| IGV | Impuesto General a las Ventas (18 % en Perú). Los precios de venta ya lo incluyen. |
+| SIRE | Sistema Integrado de Registros Electrónicos de SUNAT (libros RVIE y RCE). |
+| RVIE | Registro de Ventas e Ingresos Electrónico: ventas del mes. |
+| RCE | Registro de Compras Electrónico: compras del mes. |
+| CPE | Comprobante de Pago Electrónico (boleta, factura, etc.). |
+| CDR | Constancia de Recepción que SUNAT devuelve al aceptar un comprobante. |
+| PEN / S/ | Moneda del Perú (soles). |
+| POS / Mostrador | Pantalla de venta de la tienda. |
+| Ficha de protector | Datos del catálogo (equipo compatible, material, adicionales) que se vinculan a un producto. |
+
+## 7. Solución de problemas comunes
 
 ### "La página no funciona / HTTP ERROR 500"
 - Asegúrate de que `iniciar_app.bat` esté abierto (su ventana mantiene la tienda activa).
@@ -89,7 +106,7 @@ El módulo **Perú → Empresas** reúne los datos de la empresa, el ubigeo y el
 
 Usa **¿Ha olvidado su contraseña?** si tienes el correo configurado, o pide el restablecimiento a otro administrador de la tienda.
 
-## 7. Contacto / Soporte
+## 8. Contacto / Soporte
 
 Si algo no funciona, revisa los logs en:
 
@@ -97,10 +114,10 @@ Si algo no funciona, revisa los logs en:
 <carpeta del proyecto>\storage\logs\laravel.log
 ```
 
-O el log del servidor:
+O el registro diario de errores de la tienda:
 
 ```
-storage\logs\laravel.log (el registro diario de errores de la tienda)
+storage\logs\laravel.log
 ```
 
 ---

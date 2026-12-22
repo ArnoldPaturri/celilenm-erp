@@ -105,11 +105,18 @@ class RegistroCompraService
             $move->invoice_date_due = $datos['invoice_date'];
             $move->date = $datos['invoice_date'];
             $move->reference = $referencia;
-            $move->invoice_origin = $ingresaStock ? 'Comprobante escaneado' : 'Compra histórica (sin stock)';
+            $move->invoice_origin = $datos['origen'] ?? ($ingresaStock ? 'Comprobante escaneado' : 'Compra histórica (sin stock)');
             $move->save();
 
             foreach ($distribucion['lineas'] as $linea) {
-                $producto = Product::query()->findOrFail($linea['producto_id']);
+                $tieneProducto = filled($linea['producto_id'] ?? null);
+
+                if (! $tieneProducto && $ingresaStock) {
+                    throw new RuntimeException('Para ingresar stock, todas las líneas deben tener un producto.');
+                }
+
+                $producto = $tieneProducto ? Product::query()->findOrFail($linea['producto_id']) : null;
+                $descripcion = trim((string) ($linea['descripcion'] ?? ''));
                 $cantidad = (float) $linea['cantidad'];
                 $importeNeto = (float) $linea['neto'];
                 $precioNetoUnitario = $cantidad > 0 ? $importeNeto / $cantidad : 0.0;
@@ -121,8 +128,8 @@ class RegistroCompraService
                     'partner_id'      => $partner->id,
                     'account_id'      => $cuentaGasto->id,
                     'currency_id'     => $moneda,
-                    'product_id'      => $producto->id,
-                    'name'            => $producto->name,
+                    'product_id'      => $producto?->id,
+                    'name'            => $producto?->name ?: ($descripcion !== '' ? $descripcion : ($referencia ?? 'Compra')),
                     'display_type'    => 'product',
                     'quantity'        => $cantidad,
                     'price_unit'      => $precioNetoUnitario,
@@ -135,7 +142,7 @@ class RegistroCompraService
                     'tax_base_amount' => $importeNeto,
                 ]);
 
-                if (filled($linea['codigo_proveedor'] ?? null) || filled($linea['descripcion'] ?? null)) {
+                if ($producto && (filled($linea['codigo_proveedor'] ?? null) || filled($linea['descripcion'] ?? null))) {
                     app(AliasService::class)->recordar($partner->id, $linea['codigo_proveedor'] ?? null, $linea['descripcion'] ?? null, $producto->id);
                 }
             }
@@ -331,7 +338,7 @@ class RegistroCompraService
     private function adjuntar(Move $move, ComprobanteCompra $comprobante): void
     {
         $disco = Storage::disk('local');
-        if (! $disco->exists($comprobante->file_path)) {
+        if (blank($comprobante->file_path) || ! $disco->exists($comprobante->file_path)) {
             return;
         }
 

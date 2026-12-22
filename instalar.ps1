@@ -6,7 +6,7 @@
 #  - Restaurar: si existe un respaldo celilenm_*.zip (en .\respaldo o ..\respaldos, lo genera respaldar.ps1),
 #    restaura .env, storage\app\private y la base. Con esto las claves cifradas siguen funcionando.
 #  - Instalacion nueva: si no hay respaldo, instala el ERP con erp:install y luego los plugins
-#    Contabilidad, Inventario, Peru y Protectores. No hay pasos manuales.
+#    Productos, Cuentas, Inventario, Punto de venta, Peru y Protectores. No hay pasos manuales.
 #
 # Parametros utiles:
 #  -NombreBaseDatos   Base a crear o usar (por defecto erp_tienda).

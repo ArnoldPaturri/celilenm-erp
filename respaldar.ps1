@@ -33,20 +33,32 @@ $clave = $configuracion['DB_PASSWORD']
 $baseDeDatos = $configuracion['DB_DATABASE']
 $sql = Join-Path $preparacion 'base\erp_tienda.sql'
 
-& $cliente "--host=$servidor" "--port=$puerto" "--user=$usuario" "--password=$clave" --skip-ssl --single-transaction "--result-file=$sql" $baseDeDatos
-if ($LASTEXITCODE -ne 0) {
-    throw "mariadb-dump fallo con codigo $LASTEXITCODE."
-}
+$clavePrevia = $env:MYSQL_PWD
+$env:MYSQL_PWD = $clave
 
-Copy-Item '.env' (Join-Path $preparacion '.env')
-$privado = Join-Path $PSScriptRoot 'storage\app\private'
-if (Test-Path $privado) {
-    New-Item -ItemType Directory -Force -Path (Join-Path $preparacion 'storage\app') | Out-Null
-    Copy-Item $privado (Join-Path $preparacion 'storage\app\private') -Recurse
-}
+try {
+    & $cliente "--host=$servidor" "--port=$puerto" "--user=$usuario" --skip-ssl --single-transaction "--result-file=$sql" $baseDeDatos
+    if ($LASTEXITCODE -ne 0) {
+        throw "mariadb-dump fallo con codigo $LASTEXITCODE."
+    }
 
-Compress-Archive -Path (Join-Path $preparacion '*') -DestinationPath $zip -Force
-Remove-Item $preparacion -Recurse -Force
+    Copy-Item '.env' (Join-Path $preparacion '.env')
+    $privado = Join-Path $PSScriptRoot 'storage\app\private'
+    if (Test-Path $privado) {
+        New-Item -ItemType Directory -Force -Path (Join-Path $preparacion 'storage\app') | Out-Null
+        Copy-Item $privado (Join-Path $preparacion 'storage\app\private') -Recurse
+    }
+
+    Compress-Archive -Path (Join-Path $preparacion '*') -DestinationPath $zip -Force
+} finally {
+    Remove-Item $preparacion -Recurse -Force -ErrorAction SilentlyContinue
+
+    if ($null -eq $clavePrevia) {
+        Remove-Item Env:MYSQL_PWD -ErrorAction SilentlyContinue
+    } else {
+        $env:MYSQL_PWD = $clavePrevia
+    }
+}
 
 Get-ChildItem $Destino -Filter 'celilenm_*.zip' |
     Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-$DiasConservar) } |

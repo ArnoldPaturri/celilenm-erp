@@ -47,31 +47,38 @@ class AliasService
             filled($descripcion) ? $this->clave($descripcion) : null,
         ]);
 
-        foreach ($claves as $clave) {
-            $existente = DB::table('protectores_alias_proveedor')
-                ->where('partner_id', $partnerId)
-                ->where('clave', $clave)
-                ->first();
+        if (! $claves) {
+            return;
+        }
 
-            if ($existente) {
-                DB::table('protectores_alias_proveedor')->where('id', $existente->id)->update([
+        DB::transaction(function () use ($claves, $partnerId, $productoId): void {
+            foreach ($claves as $clave) {
+                $existente = DB::table('protectores_alias_proveedor')
+                    ->where('partner_id', $partnerId)
+                    ->where('clave', $clave)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existente) {
+                    DB::table('protectores_alias_proveedor')->where('id', $existente->id)->update([
+                        'product_id' => $productoId,
+                        'usos'       => DB::raw('usos + 1'),
+                        'updated_at' => now(),
+                    ]);
+
+                    continue;
+                }
+
+                DB::table('protectores_alias_proveedor')->insert([
+                    'partner_id' => $partnerId,
+                    'clave'      => $clave,
                     'product_id' => $productoId,
-                    'usos'       => $existente->usos + 1,
+                    'usos'       => 1,
+                    'created_at' => now(),
                     'updated_at' => now(),
                 ]);
-
-                continue;
             }
-
-            DB::table('protectores_alias_proveedor')->insert([
-                'partner_id' => $partnerId,
-                'clave'      => $clave,
-                'product_id' => $productoId,
-                'usos'       => 1,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
+        });
     }
 
     public function clave(string $descripcion): string

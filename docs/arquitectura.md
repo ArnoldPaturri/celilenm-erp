@@ -2,7 +2,7 @@
 
 > **Para quién:** quien evalúa el sistema o va a mejorarlo. **Cuándo:** después de [desarrollo.md](desarrollo.md). **Siguiente paso si algo falla en producción:** [operacion.md](operacion.md).
 
-Última revisión: diciembre 2026, sobre el commit que agrega `RegistroCompraService`.
+Última revisión: diciembre 2026 (post-auditoría).
 
 ## Veredicto
 
@@ -34,7 +34,7 @@ Plataforma
   Scripts PowerShell/Batch         -> instalación, actualización, respaldo, tareas Windows
 ```
 
-Flujo de compra: `SubirComprobante` guarda el archivo en disco privado → `ComprobanteLectorService` lo lee (Gemini o manual, con memoria de alias) → `RevisarComprobante` solo presenta el formulario → `RegistroCompraService` crea la factura separando IGV, adjunta el comprobante y bloquea duplicados → si no es histórica, `RecepcionCompraService` ingresa stock y recalcula costo promedio.
+Flujo de compra: `SubirComprobante` guarda el archivo en disco privado → `ComprobanteLectorService` lo lee (Gemini o manual, con memoria de alias) → `RevisarComprobante` solo presenta el formulario → `RegistroCompraService` crea la factura separando IGV, adjunta el comprobante y bloquea duplicados → si no es histórica, `RecepcionCompraService` ingresa stock y recalcula costo promedio. El registro rápido (`QuickPurchase`) usa el mismo `RegistroCompraService` con una línea libre (sin producto ni stock) y una `ComprobanteCompra` de estado manual.
 
 ## Fortalezas
 
@@ -56,13 +56,14 @@ Flujo de compra: `SubirComprobante` guarda el archivo en disco privado → `Comp
 | P2 | `ModulosOcultos` escanea clases en cada arranque (memoriza solo en proceso). | Aceptable hoy (~1 boot). Si molesta, cachear con versión explícita atada al commit de plugins. |
 | P3 | Sin CI hasta este cambio: se agrega workflow de pruebas, pendiente su primer run verde en GitHub. | Confirmar el primer run; si falla por entorno, ajustar solo el workflow. |
 | P1 | La confirmación de compras bloquea el comprobante y el proveedor dentro de la transacción: un doble clic ya no duplica factura ni stock (probado). | Mantener el orden de bloqueo (comprobante → proveedor) si se agregan más pasos. |
-| P2 | Registro rápido (`QuickPurchase`) todavía arma su propia factura sin separar IGV ni delegar en `RegistroCompraService`; sus cuentas ya están acotadas a la empresa. | Delegar en `RegistroCompraService` cuando el flujo rápido necesite IGV/stock. |
+| P2 | Registro rápido (`QuickPurchase`) delega en `RegistroCompraService`: separa IGV, adjunta en copia propia y bloquea duplicados; registra sin producto ni stock. | Si el flujo rápido debe sumar stock, añadir selección de producto por línea y pasar `ingresa_stock=true`. |
 | P2 | Deduplicación por referencia confiable dentro de una compra; dos compras simultáneas de distinto comprobante con el mismo proveedor quedan serializadas por el bloqueo del proveedor. | Si hubiera varias cajas, añadir índice único por empresa/proveedor/referencia/total. |
 | P2 | Lectura por IA (`SubirComprobante`) síncrona dentro de la petición, sin cola por archivo. | Encolar cada lectura como job con reintentos. |
 | P2 | Hash de duplicados calculado leyendo los 300 últimos archivos en cada subida. | Guardar el hash en la tabla con índice único por empresa. |
-| P2 | SIRE: esperas `sleep()` de hasta 10 s dentro de la petición, y conciliación RVIE/RCE duplicada. | Mover la descarga a job y unificar la conciliación en un método. |
+| P2 | SIRE: esperas `sleep()` de hasta 10 s dentro de la petición. La conciliación RVIE/RCE ya está unificada en un solo método con pruebas. | Mover la descarga a job con reintentos. |
 | P3 | Pruebas con Reflection sobre métodos privados (`crearCompra`, `aplicarMemoria`, `clasificarDuplicados`). | Probar por los métodos públicos (`registrar`, `procesar`) al refactorizar. |
 | P3 | Pruebas sin cobertura: cierre de caja, stock y conteo, instalación. | Añadir pruebas de caja y conteo; la instalación se valida en clon limpio. |
+| P3 | `instalar.ps1` pasa claves por argumento (`--password=`, `--admin-password=`) y fija la ruta `MariaDB 13.1`; `actualizar.bat` no reinstala dependencias Composer/npm. | Pasar claves por variable de entorno y detectar la ruta de MariaDB como en `respaldar.ps1`; ejecutar `composer install`/`npm ci` en `actualizar.bat` solo si cambian dependencias. |
 
 ## Inventario de parches al código del proveedor
 
@@ -73,7 +74,7 @@ Estos archivos pertenecen a AureusERP y llevan cambios nuestros. **Revisarlos pr
 | `plugins/webkul/sales/src/Filament/Clusters/Orders/Resources/QuotationResource/Schemas/QuotationForm.php` | Quitado `->preload()` solo en `partner_id` | La lista de clientes crece; el resto de selects queda precargado a propósito. |
 | `plugins/webkul/chatter/src/Models/Attachment.php` | `getUrlAttribute()` usa ruta privada si el archivo está en disco `local`; hook `deleted` también borra de `local` | Constancias de venta privadas sin tocar el resto del chatter (disco público). |
 | `plugins/webkul/chatter/resources/views/filament/infolists/components/messages/content-text-entry.blade.php` | Usa `$attachment->url` en vez de `Storage::url(...)` | Punto único de URL de adjuntos. |
-| `plugins/webkul/support/tests/Helpers/TestBootstrapHelper.php` | Guarda `assertTestingDatabase()` antes de `migrate:fresh` | Evita que las pruebas borren la base real (ya ocurrió una vez en desarrollo). |
+| `plugins/webkul/support/tests/Helpers/TestBootstrapHelper.php` | Guarda `assertTestingDatabase()` antes de `migrate:fresh`; valida código de salida y tabla esperada al instalar plugins | Evita que las pruebas borren la base real y que una instalación fallida pase desapercibida. |
 | `app/Providers/Filament/AdminPanelProvider.php` | `set_time_limit(300)` solo fuera de consola *(código de app, no del proveedor)* | `artisan serve` heredaba el límite y moría a los 300 s. |
 | `plugins/webkul/products/.../ProductForm.php` | **Sin cambios nuestros** | Los ajustes de rendimiento probados en la laptop no se incorporaron (decisión documentada en desarrollo). |
 

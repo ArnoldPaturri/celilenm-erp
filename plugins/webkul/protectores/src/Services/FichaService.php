@@ -3,6 +3,7 @@
 namespace Webkul\Protectores\Services;
 
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Webkul\Account\Models\Tax;
@@ -162,23 +163,6 @@ class FichaService
             $partes[] = TextoCatalogo::normalizar((string) $datos['detalle']);
         }
 
-        $producto = Product::create([
-            'name'             => TextoCatalogo::normalizar(implode(' · ', $partes)),
-            'reference'        => 'TDA-'.Str::upper(Str::random(6)),
-            'type'             => ProductType::GOODS,
-            'cost'             => $costoNeto,
-            'price'            => (float) $datos['precio_venta'],
-            'uom_id'           => $this->unidad(),
-            'uom_po_id'        => $this->unidad(),
-            'category_id'      => $this->categoriaProducto(),
-            'company_id'       => Auth::user()?->default_company_id,
-            'creator_id'       => Auth::id(),
-            'sales_ok'         => true,
-            'purchase_ok'      => true,
-            'available_in_pos' => true,
-            'is_storable'      => true,
-        ]);
-
         $atributos = [
             'producto'              => TextoCatalogo::normalizar((string) $datos['producto']),
             'precio_compra_con_igv' => (float) $datos['precio_compra'],
@@ -188,20 +172,39 @@ class FichaService
             $atributos['detalle'] = TextoCatalogo::normalizar((string) $datos['detalle']);
         }
 
-        $ficha = Ficha::create([
-            'product_id'   => $producto->id,
-            'categoria'    => $datos['categoria'],
-            'marca'        => $this->normalizarMarca((string) $datos['marca']),
-            'atributos'    => $atributos,
-            'estado'       => Ficha::APROBADO,
-            'origen'       => $datos['origen'] ?? 'compra',
-            'aprobado_por' => Auth::id(),
-            'aprobado_at'  => now(),
-        ]);
+        return DB::transaction(function () use ($datos, $partes, $costoNeto, $atributos): Ficha {
+            $producto = Product::create([
+                'name'             => TextoCatalogo::normalizar(implode(' · ', $partes)),
+                'reference'        => 'TDA-'.Str::upper(Str::random(6)),
+                'type'             => ProductType::GOODS,
+                'cost'             => $costoNeto,
+                'price'            => (float) $datos['precio_venta'],
+                'uom_id'           => $this->unidad(),
+                'uom_po_id'        => $this->unidad(),
+                'category_id'      => $this->categoriaProducto(),
+                'company_id'       => Auth::user()?->default_company_id,
+                'creator_id'       => Auth::id(),
+                'sales_ok'         => true,
+                'purchase_ok'      => true,
+                'available_in_pos' => true,
+                'is_storable'      => true,
+            ]);
 
-        $this->sincronizarImpuesto($producto);
+            $ficha = Ficha::create([
+                'product_id'   => $producto->id,
+                'categoria'    => $datos['categoria'],
+                'marca'        => $this->normalizarMarca((string) $datos['marca']),
+                'atributos'    => $atributos,
+                'estado'       => Ficha::APROBADO,
+                'origen'       => $datos['origen'] ?? 'compra',
+                'aprobado_por' => Auth::id(),
+                'aprobado_at'  => now(),
+            ]);
 
-        return $ficha;
+            $this->sincronizarImpuesto($producto);
+
+            return $ficha;
+        });
     }
 
     /**
@@ -231,21 +234,23 @@ class FichaService
      */
     public function unir(Ficha $borrador, Product $destino): void
     {
-        if ($borrador->estaAprobado()) {
-            throw new RuntimeException('Solo se pueden unir borradores. Un producto aprobado no se borra.');
-        }
+        DB::transaction(function () use ($borrador, $destino): void {
+            if ($borrador->estaAprobado()) {
+                throw new RuntimeException('Solo se pueden unir borradores. Un producto aprobado no se borra.');
+            }
 
-        if ($borrador->product_id === $destino->id) {
-            throw new RuntimeException('No puedes unir un producto consigo mismo.');
-        }
+            if ($borrador->product_id === $destino->id) {
+                throw new RuntimeException('No puedes unir un producto consigo mismo.');
+            }
 
-        if (! Ficha::query()->where('product_id', $destino->id)->where('estado', Ficha::APROBADO)->exists()) {
-            throw new RuntimeException('Solo puedes unir con un producto ya aprobado.');
-        }
+            if (! Ficha::query()->where('product_id', $destino->id)->where('estado', Ficha::APROBADO)->exists()) {
+                throw new RuntimeException('Solo puedes unir con un producto ya aprobado.');
+            }
 
-        $producto = $borrador->producto;
-        $borrador->delete();
-        $producto->delete();
+            $producto = $borrador->producto;
+            $borrador->delete();
+            $producto->delete();
+        });
     }
 
     /**

@@ -16,14 +16,12 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
-use Webkul\Account\Models\Account;
-use Webkul\Account\Models\Journal;
-use Webkul\Account\Models\Move;
-use Webkul\Account\Models\MoveLine;
+use RuntimeException;
 use Webkul\Account\Models\Partner;
 use Webkul\Accounting\Filament\Clusters\Vendors\Resources\BillResource;
 use Webkul\Peru\Filament\Clusters\Peru;
-use Webkul\Support\Models\Company;
+use Webkul\Peru\Models\ComprobanteCompra;
+use Webkul\Peru\Services\RegistroCompraService;
 use Webkul\Support\Support\AccesoAdministrador;
 
 class QuickPurchase extends Page implements HasForms
@@ -63,7 +61,7 @@ class QuickPurchase extends Page implements HasForms
             ->statePath('data')
             ->components([
                 Section::make('Datos del comprobante')
-                    ->description('Registra la compra con lo mínimo. Se crea una factura de proveedor en borrador (ya con cuenta de gasto y por pagar). Luego puedes abrirla para revisar o completar.')
+                    ->description('Registra la compra con lo mínimo. Se crea una factura de proveedor en borrador separando la base y el IGV. Luego puedes abrirla para revisar o completar.')
                     ->schema([
                         Select::make('partner_id')
                             ->label('Proveedor')
@@ -72,7 +70,7 @@ class QuickPurchase extends Page implements HasForms
                             ->options(fn () => Partner::query()->orderBy('name')->limit(500)->pluck('name', 'id')->all())
                             ->createOptionForm([
                                 TextInput::make('name')
-                                    ->label('Nombre / Raz?n social')
+                                    ->label('Nombre / Razón social')
                                     ->required()
                                     ->maxLength(255),
                                 TextInput::make('tax_id')
@@ -90,7 +88,7 @@ class QuickPurchase extends Page implements HasForms
                                 return $partner->id;
                             })
                             ->required()
-                            ->helperText('Selecciona un proveedor. Si no existe, usa "+ Crear opci?n" para registrarlo aqu? mismo.'),
+                            ->helperText('Selecciona un proveedor. Si no existe, usa "+ Crear opción" para registrarlo aquí mismo.'),
                         DatePicker::make('invoice_date')
                             ->label('Fecha del comprobante')
                             ->required(),
@@ -103,7 +101,8 @@ class QuickPurchase extends Page implements HasForms
                             ->label('Total (S/)')
                             ->numeric()
                             ->minValue(0.01)
-                            ->required(),
+                            ->required()
+                            ->helperText('Incluye IGV; se separa automáticamente.'),
                         TextInput::make('description')
                             ->label('Descripción (opcional)')
                             ->placeholder('Ej. Compra de protectores / mercadería')
@@ -131,38 +130,13 @@ class QuickPurchase extends Page implements HasForms
 
     public function save(): void
     {
+        abort_unless(AccesoAdministrador::permitido(), 403);
+
         $data = $this->form->getState();
 
         $companyId = Auth::user()?->default_company_id;
-        $journal = $companyId
-            ? Journal::query()->where('company_id', $companyId)->where('type', 'purchase')->first()
-            : null;
-        $expenseAccount = $companyId
-            ? (Account::query()
-                ->where('id', $journal?->default_account_id)
-                ->where(owned_by_company($companyId))
-                ->first()
-                ?? Account::query()
-                    ->where('account_type', 'expense')
-                    ->where(owned_by_company($companyId))
-                    ->orderBy('code')
-                    ->first())
-            : null;
-        $partner = Partner::query()->find($data['partner_id']);
-        $payableAccount = $companyId
-            ? (Account::query()
-                ->where('id', $partner?->property_account_payable_id)
-                ->where(owned_by_company($companyId))
-                ->first()
-                ?? Account::query()
-                    ->where('account_type', 'liability_payable')
-                    ->where(owned_by_company($companyId))
-                    ->orderBy('code')
-                    ->first())
-            : null;
-
-        if (! $companyId || ! $journal || ! $expenseAccount || ! $payableAccount) {
-            Notification::make()->title('Falta configuración contable')->body('No se encontró empresa, diario de compras o cuentas.')->danger()->send();
+        if (! $companyId) {
+            Notification::make()->title('Falta la empresa del usuario')->body('Pide al administrador que asigne tu empresa antes de registrar compras.')->danger()->send();
 
             return;
         }
@@ -170,112 +144,59 @@ class QuickPurchase extends Page implements HasForms
         $amount = round((float) $data['amount_total'], 2);
         $ref = trim((string) $data['ref']);
         $name = trim((string) ($data['description'] ?? '')) ?: 'Compra '.$ref;
-        $currencyId = $journal->currency_id ?: $this->defaultCurrencyId($companyId);
+        $ruta = $this->rutaAdjunto($data['attachment'] ?? null);
+        $disco = Storage::disk('local');
 
-        $move = new Move;
-        $move->move_type = 'in_invoice';
-        $move->state = 'draft';
-        $move->company_id = $companyId;
-        $move->journal_id = $journal->id;
-        $move->partner_id = (int) $data['partner_id'];
-        $move->currency_id = $currencyId;
-        $move->invoice_date = $data['invoice_date'];
-        $move->invoice_date_due = $data['invoice_date'];
-        $move->date = $data['invoice_date'];
-        $move->reference = $ref;
-        $move->invoice_origin = 'Registro rápido';
-        $move->amount_untaxed = $amount;
-        $move->amount_tax = 0;
-        $move->amount_total = $amount;
-        $move->amount_residual = $amount;
-        $move->amount_untaxed_signed = $amount;
-        $move->amount_tax_signed = 0;
-        $move->amount_total_signed = $amount;
-        $move->amount_residual_signed = $amount;
-        $move->save();
-
-        MoveLine::query()->create([
-            'move_id'                  => $move->id,
-            'company_id'               => $companyId,
-            'journal_id'               => $journal->id,
-            'partner_id'               => $move->partner_id,
-            'account_id'               => $expenseAccount->id,
-            'currency_id'              => $currencyId,
-            'name'                     => $name,
-            'display_type'             => 'product',
-            'quantity'                 => 1,
-            'price_unit'               => $amount,
-            'price_subtotal'           => $amount,
-            'price_total'              => $amount,
-            'debit'                    => $amount,
-            'credit'                   => 0,
-            'balance'                  => $amount,
-            'amount_currency'          => $amount,
-            'amount_residual'          => 0,
-            'amount_residual_currency' => 0,
+        $comprobante = ComprobanteCompra::query()->create([
+            'company_id'    => $companyId,
+            'creator_id'    => Auth::id(),
+            'file_path'     => $ruta ?? '',
+            'original_name' => $ruta ? basename($ruta) : '',
+            'mime_type'     => $ruta ? ($disco->mimeType($ruta) ?: 'application/octet-stream') : null,
+            'status'        => ComprobanteCompra::MANUAL,
+            'extraido'      => [],
         ]);
 
-        MoveLine::query()->create([
-            'move_id'                  => $move->id,
-            'company_id'               => $companyId,
-            'journal_id'               => $journal->id,
-            'partner_id'               => $move->partner_id,
-            'account_id'               => $payableAccount->id,
-            'currency_id'              => $currencyId,
-            'name'                     => $ref,
-            'display_type'             => 'payment_term',
-            'quantity'                 => 1,
-            'price_unit'               => -$amount,
-            'price_subtotal'           => -$amount,
-            'price_total'              => -$amount,
-            'debit'                    => 0,
-            'credit'                   => $amount,
-            'balance'                  => -$amount,
-            'amount_currency'          => -$amount,
-            'amount_residual'          => $amount,
-            'amount_residual_currency' => $amount,
-        ]);
+        try {
+            $move = app(RegistroCompraService::class)->registrar($comprobante, [
+                'partner_id'    => (int) $data['partner_id'],
+                'ref'           => $ref,
+                'invoice_date'  => $data['invoice_date'],
+                'ingresa_stock' => false,
+                'origen'        => 'Registro rápido',
+                'lineas'        => [[
+                    'descripcion'     => $name,
+                    'cantidad'        => 1,
+                    'precio_unitario' => $amount,
+                ]],
+            ]);
+        } catch (RuntimeException $e) {
+            $comprobante->delete();
 
-        $this->attachFile($move, $data['attachment'] ?? null);
+            Notification::make()->title('No se pudo registrar la compra')->body($e->getMessage())->danger()->persistent()->send();
+
+            return;
+        }
 
         Notification::make()
             ->title('Compra registrada (borrador)')
-            ->body('Se creó la factura de proveedor y se adjuntó el comprobante (si subiste uno).')
+            ->body('Se creó la factura de proveedor con base e IGV separados y se adjuntó el comprobante (si subiste uno).')
             ->success()
             ->send();
 
         $this->redirect(BillResource::getUrl('edit', ['record' => $move->id], panel: 'admin'));
     }
 
-    private function attachFile(Move $move, mixed $path): void
+    private function rutaAdjunto(mixed $adjunto): ?string
     {
-        $paths = is_array($path) ? $path : [$path];
-        foreach ($paths as $item) {
-            if (! is_string($item) || $item === '') {
-                continue;
-            }
-
-            $disk = Storage::disk('local');
-            if (! $disk->exists($item)) {
-                continue;
-            }
-
-            $move->attachments()->create([
-                'company_id'         => $move->company_id,
-                'creator_id'         => Auth::id(),
-                'file_size'          => $disk->size($item),
-                'name'               => basename($item),
-                'file_path'          => $item,
-                'original_file_name' => basename($item),
-                'mime_type'          => $disk->mimeType($item) ?: 'application/octet-stream',
-            ]);
+        if (is_array($adjunto)) {
+            $adjunto = reset($adjunto);
         }
-    }
 
-    private function defaultCurrencyId(int $companyId): ?int
-    {
-        $moneda = Company::query()->whereKey($companyId)->value('currency_id');
+        if (! is_string($adjunto) || $adjunto === '' || ! Storage::disk('local')->exists($adjunto)) {
+            return null;
+        }
 
-        return $moneda ? (int) $moneda : null;
+        return $adjunto;
     }
 }

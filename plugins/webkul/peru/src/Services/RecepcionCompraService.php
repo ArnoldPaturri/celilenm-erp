@@ -120,14 +120,22 @@ class RecepcionCompraService
      */
     private function stockPrevio(Warehouse $almacen, array $lineas): array
     {
-        $ubicaciones = Location::query()->where('warehouse_id', $almacen->id)->where('type', 'internal')->pluck('id');
+        $productos = collect($lineas)->pluck('product_id')->map(fn ($id): int => (int) $id)->unique()->values();
+        if ($productos->isEmpty()) {
+            return [];
+        }
 
-        return collect($lineas)->pluck('product_id')->unique()->mapWithKeys(fn ($id): array => [
-            (int) $id => (float) ProductQuantity::query()
-                ->where('product_id', $id)
-                ->whereIn('location_id', $ubicaciones)
-                ->sum('quantity'),
-        ])->all();
+        $ubicaciones = Location::query()->where('warehouse_id', $almacen->id)->where('type', 'internal')->pluck('id');
+        $totales = ProductQuantity::query()
+            ->whereIn('product_id', $productos->all())
+            ->whereIn('location_id', $ubicaciones)
+            ->groupBy('product_id')
+            ->selectRaw('product_id, SUM(quantity) as total')
+            ->get()
+            ->mapWithKeys(fn ($fila): array => [(int) $fila->product_id => (float) $fila->total])
+            ->all();
+
+        return $productos->mapWithKeys(fn (int $id): array => [$id => $totales[$id] ?? 0.0])->all();
     }
 
     /**
@@ -151,8 +159,10 @@ class RecepcionCompraService
             $agrupado[$pid]['importe'] += (float) $linea['cantidad'] * (float) $linea['precio'];
         }
 
+        $productos = Product::query()->whereIn('id', array_keys($agrupado))->get()->keyBy('id');
+
         foreach ($agrupado as $pid => $valores) {
-            $producto = Product::query()->findOrFail($pid);
+            $producto = $productos->get($pid) ?? Product::query()->findOrFail($pid);
             $cantidadPrevia = max(0.0, (float) ($stockPrevio[$pid] ?? 0));
             $cantidadNueva = $valores['cantidad'];
             $total = $cantidadPrevia + $cantidadNueva;

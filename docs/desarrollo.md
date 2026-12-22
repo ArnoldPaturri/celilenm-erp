@@ -42,7 +42,7 @@ vendor\bin\pint --dirty --format agent
 
 ## CI
 
-`.github/workflows/tests.yml` corre las suites propias en Ubuntu con MariaDB 11. Es nuevo: el primer run puede requerir ajustes de entorno (extensiones/credenciales). Si una prueba falla solo en CI, reproducir en local con la misma ruta antes de tocar código.
+`.github/workflows/tests.yml` (nuestro) corre las suites propias en Ubuntu con MariaDB 11. Es nuevo: el primer run puede requerir ajustes de entorno (extensiones/credenciales). Si una prueba falla solo en CI, reproducir en local con la misma ruta antes de tocar código. Los demás workflows de `.github/workflows/` (`pest_tests.yml`, `playwright_*.yml`, `docker_publish.yml`, `translations_check.yml`) son heredados del proveedor y no forman parte de la verificación de la tienda.
 
 ## Verificación mínima antes de un commit
 

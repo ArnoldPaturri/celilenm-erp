@@ -54,7 +54,15 @@ class TestBootstrapHelper
                 : DB::table('plugins')->where('name', $pluginName)->where('is_installed', true)->exists();
 
             if (! $isInstalled) {
-                Artisan::call("{$pluginName}:install", ['--no-interaction' => true]);
+                $codigo = Artisan::call("{$pluginName}:install", ['--no-interaction' => true]);
+
+                if ($codigo !== 0) {
+                    throw new RuntimeException("No se pudo instalar el plugin '{$pluginName}' (codigo {$codigo}): ".trim(Artisan::output()));
+                }
+            }
+
+            if ($table && ! Schema::hasTable($table)) {
+                throw new RuntimeException("El plugin '{$pluginName}' se instalo pero no creo la tabla esperada '{$table}'.");
             }
 
             foreach (static::$pluginTables as $candidate => $candidateTable) {

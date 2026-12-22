@@ -453,95 +453,28 @@ class SireService
 
     public function reconciliarRvie(CompanyProfile $profile, string $period): array
     {
-        $this->ensurePeriod($period);
-        $rows = $this->leerRviePeriodo($profile, $period);
-        $moves = Move::query()
-            ->where('company_id', $profile->company_id)
-            ->whereIn('move_type', ['out_invoice', 'out_refund'])
-            ->whereMonth('invoice_date', (int) substr($period, 4, 2))
-            ->whereYear('invoice_date', (int) substr($period, 0, 4))
-            ->get(['id', 'name', 'reference', 'invoice_date', 'amount_total', 'move_type', 'state']);
-
-        $matches = [];
-        $faltanEnErp = [];
-        $montoDiferente = [];
-
-        foreach ($rows as $row) {
-            $numero = $row['serie'].'-'.str_pad((string) $row['numero'], 1, '0', STR_PAD_LEFT);
-            $numeroSinCeros = $row['serie'].'-'.((int) $row['numero']);
-            $total = (float) $row['total'];
-            $move = $moves->first(function ($move) use ($numero, $numeroSinCeros): bool {
-                $haystack = strtoupper(($move->name ?? '').' '.($move->reference ?? ''));
-
-                return $this->contieneNumero($haystack, $numero) || $this->contieneNumero($haystack, $numeroSinCeros);
-            });
-
-            if (! $move) {
-                $faltanEnErp[] = $row + ['numero_completo' => $numeroSinCeros];
-
-                continue;
-            }
-
-            $diff = abs(((float) $move->amount_total) - $total);
-            $item = $row + [
-                'numero_completo' => $numeroSinCeros,
-                'erp_name'        => $move->name,
-                'erp_total'       => (float) $move->amount_total,
-                'erp_state'       => $move->state->value ?? (string) $move->state,
-            ];
-
-            if ($diff > 0.05) {
-                $montoDiferente[] = $item + ['diferencia' => round($diff, 2)];
-            } else {
-                $matches[] = $item;
-            }
-        }
-
-        $sunatNumeros = collect($rows)->map(fn ($r) => strtoupper($r['serie'].'-'.((int) $r['numero'])))->all();
-        $faltanEnSunat = $moves->filter(function ($move) use ($sunatNumeros): bool {
-            $haystack = strtoupper(($move->name ?? '').' '.($move->reference ?? ''));
-            foreach ($sunatNumeros as $numero) {
-                if ($this->contieneNumero($haystack, $numero)) {
-                    return false;
-                }
-            }
-
-            return true;
-        })->map(fn ($move) => [
-            'erp_name'  => $move->name,
-            'erp_ref'   => $move->reference,
-            'fecha'     => optional($move->invoice_date)->format('d/m/Y'),
-            'erp_total' => (float) $move->amount_total,
-            'erp_state' => $move->state->value ?? (string) $move->state,
-        ])->values()->all();
-
-        $report = [
-            'periodo'         => $period,
-            'total_sunat'     => count($rows),
-            'total_erp'       => $moves->count(),
-            'coinciden'       => count($matches),
-            'faltan_en_erp'   => $faltanEnErp,
-            'faltan_en_sunat' => $faltanEnSunat,
-            'monto_diferente' => $montoDiferente,
-        ];
-
-        $path = $this->storeFile($profile, $period, 'rvie-conciliacion', 'json', json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
-
-        return [
-            'ok'      => true,
-            'message' => 'Conciliación generada.',
-            'path'    => $path,
-            'report'  => $report,
-        ];
+        return $this->conciliar($profile, $period, 'rvie');
     }
 
     public function reconciliarRce(CompanyProfile $profile, string $period): array
     {
+        return $this->conciliar($profile, $period, 'rce');
+    }
+
+    /**
+     * Concilia el libro de SUNAT (RVIE ventas / RCE compras) contra las facturas del ERP del periodo.
+     *
+     * @return array{ok: bool, message: string, path: string, report: array<string, mixed>}
+     */
+    private function conciliar(CompanyProfile $profile, string $period, string $tipo): array
+    {
         $this->ensurePeriod($period);
-        $rows = $this->leerRviePeriodo($profile, $period, 'rce-archivo');
+
+        $esRce = $tipo === 'rce';
+        $rows = $this->leerRviePeriodo($profile, $period, $esRce ? 'rce-archivo' : 'rvie-archivo');
         $moves = Move::query()
             ->where('company_id', $profile->company_id)
-            ->whereIn('move_type', ['in_invoice', 'in_refund'])
+            ->whereIn('move_type', $esRce ? ['in_invoice', 'in_refund'] : ['out_invoice', 'out_refund'])
             ->whereMonth('invoice_date', (int) substr($period, 4, 2))
             ->whereYear('invoice_date', (int) substr($period, 0, 4))
             ->get(['id', 'name', 'reference', 'invoice_date', 'amount_total', 'move_type', 'state']);
@@ -552,11 +485,12 @@ class SireService
 
         foreach ($rows as $row) {
             $numero = $row['serie'].'-'.((int) $row['numero']);
+            $numeroConCeros = $row['serie'].'-'.(string) $row['numero'];
             $total = (float) $row['total'];
-            $move = $moves->first(function ($move) use ($numero): bool {
+            $move = $moves->first(function ($move) use ($numero, $numeroConCeros): bool {
                 $haystack = strtoupper(($move->name ?? '').' '.($move->reference ?? ''));
 
-                return $this->contieneNumero($haystack, $numero);
+                return $this->contieneNumero($haystack, $numero) || $this->contieneNumero($haystack, $numeroConCeros);
             });
 
             if (! $move) {
@@ -580,7 +514,10 @@ class SireService
             }
         }
 
-        $sunatNumeros = collect($rows)->map(fn ($r) => strtoupper($r['serie'].'-'.((int) $r['numero'])))->all();
+        $sunatNumeros = collect($rows)
+            ->flatMap(fn ($r) => [strtoupper($r['serie'].'-'.((int) $r['numero'])), strtoupper($r['serie'].'-'.(string) $r['numero'])])
+            ->unique()
+            ->all();
         $faltanEnSunat = $moves->filter(function ($move) use ($sunatNumeros): bool {
             $haystack = strtoupper(($move->name ?? '').' '.($move->reference ?? ''));
             foreach ($sunatNumeros as $numero) {
@@ -600,7 +537,6 @@ class SireService
 
         $report = [
             'periodo'         => $period,
-            'tipo'            => 'RCE',
             'total_sunat'     => count($rows),
             'total_erp'       => $moves->count(),
             'coinciden'       => count($matches),
@@ -609,11 +545,15 @@ class SireService
             'monto_diferente' => $montoDiferente,
         ];
 
-        $path = $this->storeFile($profile, $period, 'rce-conciliacion', 'json', json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        if ($esRce) {
+            $report = ['periodo' => $period, 'tipo' => 'RCE'] + $report;
+        }
+
+        $path = $this->storeFile($profile, $period, $tipo.'-conciliacion', 'json', json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 
         return [
             'ok'      => true,
-            'message' => 'Conciliaci?n RCE generada.',
+            'message' => $esRce ? 'Conciliación RCE generada.' : 'Conciliación generada.',
             'path'    => $path,
             'report'  => $report,
         ];
@@ -727,14 +667,21 @@ class SireService
 
     private function tokenUrl(CompanyProfile $profile): string
     {
-        return 'https://api-seguridad.sunat.gob.pe/v1/clientessol/'.$profile->sire_client_id.'/oauth2/token/';
+        return 'https://api-seguridad.sunat.gob.pe/v1/clientessol/'.rawurlencode((string) $profile->sire_client_id).'/oauth2/token/';
     }
 
     /**
      * Coincide el numero completo: F001-1 no debe encontrar F001-12.
+     * Se ignoran ceros a la izquierda tras el guion (F008-00000001 equivale a F008-1).
      */
     private function contieneNumero(string $texto, string $numero): bool
     {
-        return (bool) preg_match('/(?<![A-Z0-9])'.preg_quote(strtoupper($numero), '/').'(?![0-9])/', strtoupper($texto));
+        $normalizar = fn (string $valor): string => (string) preg_replace_callback(
+            '/(?<=[A-Z0-9])-0*(\d+)/',
+            fn (array $m): string => '-'.(int) $m[1],
+            strtoupper($valor),
+        );
+
+        return (bool) preg_match('/(?<![A-Z0-9])'.preg_quote($normalizar($numero), '/').'(?![0-9])/', $normalizar($texto));
     }
 }

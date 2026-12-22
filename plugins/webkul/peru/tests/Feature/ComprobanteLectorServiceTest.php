@@ -2,6 +2,7 @@
 
 require_once __DIR__.'/../../../support/tests/Helpers/TestBootstrapHelper.php';
 
+use Illuminate\Support\Facades\DB;
 use Webkul\Account\Models\Partner;
 use Webkul\Peru\Services\ComprobanteLectorService;
 use Webkul\Protectores\Services\AliasService;
@@ -60,6 +61,41 @@ it('aplica la memoria del proveedor aunque la foto no muestre su RUC', function 
 
     expect($resultado['lineas'][0]['producto_id'])->toBe($ficha->product_id)
         ->and($resultado['lineas'][0]['fuente'])->toBe('memoria');
+});
+
+it('incrementa los usos del alias sin sobrescribir el contador', function (): void {
+    $fichas = app(FichaService::class);
+    $ficha = $fichas->crearBorrador([
+        'categoria'     => 'cargador',
+        'marca'         => 'Generico',
+        'producto'      => 'Cargador',
+        'precio_compra' => 11.80,
+        'precio_venta'  => 25,
+        'atributos'     => ['conector' => 'USB-C'],
+    ]);
+    $fichas->aprobar($ficha);
+
+    $partner = Partner::query()->create([
+        'name'          => 'TEST PROVEEDOR ALIAS '.uniqid(),
+        'tax_id'        => '2055555555'.random_int(10, 99),
+        'sub_type'      => 'supplier',
+        'supplier_rank' => 1,
+    ]);
+    $alias = app(AliasService::class);
+
+    $alias->recordar($partner->id, 'COD-1', 'TINTA NEGRA COMPATIBLE', $ficha->product_id);
+    $alias->recordar($partner->id, 'COD-1', 'TINTA NEGRA COMPATIBLE', $ficha->product_id);
+
+    $usos = DB::table('protectores_alias_proveedor')
+        ->where('partner_id', $partner->id)
+        ->pluck('usos', 'clave')
+        ->map(fn ($valor): int => (int) $valor)
+        ->all();
+
+    expect($usos)->toBe([
+        'codigo:cod-1'           => 2,
+        'tinta negra compatible' => 2,
+    ]);
 });
 
 it('normaliza la serie conservándola y quitando ceros solo del número', function (string $entrada, string $esperado): void {

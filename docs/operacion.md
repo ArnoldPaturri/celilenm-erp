@@ -79,4 +79,4 @@ SESSION_LIFETIME=720
 - Un solo proceso de servidor: si una petición larga se cuelga, las demás esperan. Cerrar con `Ctrl+C` en la ventana y volver a abrir `iniciar_app.bat` reinicia limpio.
 - Las colas procesan trabajo una vez por minuto vía tarea programada (sin worker permanente): suficiente para los jobs actuales (ninguno crítico en tiempo real).
 - La descarga SIRE mensual y las podas de cola dependen de que la tarea `CELILENM-Programador` exista; si la PC estuvo apagada, se ejecutan al volver el scheduler (con `StartWhenAvailable`).
-- `/health` que a veces aparece en logs **no pertenece a este proyecto** (la app solo define `/up`); si se ve actividad extraña, revisar qué proceso lo llama.
+- `/health` no existe en esta app (solo `/up` para el chequeo de salud de Laravel). Si `/health` aparece en logs, viene de otro programa o servicio del equipo: revisar qué proceso lo llama.
