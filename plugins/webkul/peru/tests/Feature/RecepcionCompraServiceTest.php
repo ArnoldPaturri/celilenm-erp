@@ -147,7 +147,8 @@ it('registra una compra histórica sin IGV en el costo y sin sumar stock', funct
 
     $factura = confirmarCompra('F008-00005526', 103.39, 18.61, false, $productoId);
 
-    expect($factura->reference)->toBe('F008-5526')
+    expect($factura->reference)->toBe('F008-00005526')
+        ->and($factura->name)->toBe('F008-00005526')
         ->and((float) $factura->amount_total)->toBe(122.0)
         ->and((float) $factura->amount_untaxed)->toBe(103.39)
         ->and((float) $factura->amount_tax)->toBe(18.61)
@@ -164,7 +165,8 @@ it('ingresa stock al costo neto cuando la compra no es histórica', function ():
 
     $factura = confirmarCompra('F008-00005527', 103.39, 18.61, true, $productoId);
 
-    expect($factura->reference)->toBe('F008-5527')
+    expect($factura->reference)->toBe('F008-00005527')
+        ->and($factura->name)->toBe('F008-00005527')
         ->and(stockEnExistencias($productoId))->toBe(4.0)
         ->and((float) Product::query()->findOrFail($productoId)->cost)->toBe(25.85);
 });
@@ -247,7 +249,7 @@ it('no duplica la factura ni el stock si se confirma dos veces el mismo comproba
     expect(fn () => $servicio->registrar($comprobante->fresh(), $datos))
         ->toThrow(RuntimeException::class, 'ya fue registrado');
 
-    expect(Factura::query()->where('reference', 'F008-9991')->count())->toBe(1)
+    expect(Factura::query()->where('reference', 'F008-00009991')->count())->toBe(1)
         ->and(stockEnExistencias($productoId))->toBe(4.0)
         ->and($comprobante->fresh()->status)->toBe(ComprobanteCompra::CONFIRMADO);
 });
@@ -306,6 +308,24 @@ it('registra una linea de compra rapida sin producto separando el igv y sin stoc
         ->and($comprobante->fresh()->status)->toBe(ComprobanteCompra::CONFIRMADO);
 });
 
+it('migra las compras antiguas al numero SUNAT sin tocar las demas', function (): void {
+    $productoId = crearTintaAprobada();
+    $antigua = confirmarCompra('F008-00005530', 103.39, 18.61, false, $productoId);
+    $antigua->name = 'BILL/2026/12/0099';
+    $antigua->reference = 'F008-5530';
+    $antigua->saveQuietly();
+
+    $nueva = confirmarCompra('F008-00005531', 103.39, 18.61, false, $productoId);
+
+    $migracion = require __DIR__.'/../../database/migrations/2026_12_25_000001_normalizar_numero_compras_sunat.php';
+    $migracion->up();
+
+    expect($antigua->refresh()->name)->toBe('F008-00005530')
+        ->and($antigua->reference)->toBe('F008-00005530')
+        ->and($nueva->refresh()->name)->toBe('F008-00005531')
+        ->and($nueva->reference)->toBe('F008-00005531');
+});
+
 it('no permite ingresar stock con una linea sin producto', function (): void {
     $partner = Partner::query()->create([
         'name'          => 'TEST PROVEEDOR SIN PRODUCTO '.uniqid(),
@@ -336,5 +356,5 @@ it('no permite ingresar stock con una linea sin producto', function (): void {
     ]))->toThrow(RuntimeException::class, 'todas las líneas deben tener un producto');
 
     expect($comprobante->fresh()->status)->toBe(ComprobanteCompra::MANUAL)
-        ->and(Factura::query()->where('reference', 'F008-7772')->count())->toBe(0);
+        ->and(Factura::query()->where('reference', 'F008-00007772')->count())->toBe(0);
 });

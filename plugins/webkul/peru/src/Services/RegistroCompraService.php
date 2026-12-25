@@ -82,10 +82,12 @@ class RegistroCompraService
 
             Partner::query()->whereKey($partner->id)->lockForUpdate()->first();
 
+            $numeroSunat = self::numeroSunat($referencia);
+
             $yaRegistrada = Move::query()
                 ->where('company_id', $companyId)
                 ->where('partner_id', $partner->id)
-                ->where('reference', $referencia)
+                ->whereIn('reference', array_unique([$numeroSunat, $referencia]))
                 ->whereIn('move_type', ['in_invoice', 'in_refund'])
                 ->where('amount_total', $distribucion['total'])
                 ->exists();
@@ -104,7 +106,8 @@ class RegistroCompraService
             $move->invoice_date = $datos['invoice_date'];
             $move->invoice_date_due = $datos['invoice_date'];
             $move->date = $datos['invoice_date'];
-            $move->reference = $referencia;
+            $move->name = $numeroSunat;
+            $move->reference = $numeroSunat;
             $move->invoice_origin = $datos['origen'] ?? ($ingresaStock ? 'Comprobante escaneado' : 'Compra histórica (sin stock)');
             $move->save();
 
@@ -221,6 +224,18 @@ class RegistroCompraService
 
             return $move;
         });
+    }
+
+    /**
+     * Número tal como lo imprime SUNAT en el comprobante: serie y número de 8 dígitos (F008-00005526).
+     */
+    public static function numeroSunat(?string $referencia): ?string
+    {
+        if ($referencia !== null && preg_match('/^([A-Z0-9]+)-(\d+)$/', $referencia, $m)) {
+            return $m[1].'-'.str_pad($m[2], 8, '0', STR_PAD_LEFT);
+        }
+
+        return $referencia;
     }
 
     public static function normalizarReferencia(mixed $valor): ?string
